@@ -1,0 +1,10 @@
+== hidden tests
+directory_read_whole                    7/14 fail 118.0s  test_02_top_k_any test_04_conjunctions test_05_at_least_and_best test_07_phrases test_09_changing_statistics test_10_deletions_lower_ceilings test_13_large_and_deep
+merge_keeps_old_files                   2/14 fail 110.8s  test_12_merging test_14_random_programs
+phrase_positions_for_any_word           1/14 fail 132.9s  test_07_phrases
+ranges_in_number_order                  5/14 fail 127.9s  test_02_top_k_any test_03_top_k_across_segments test_05_at_least_and_best test_07_phrases test_13_large_and_deep
+ties_do_not_stop                       11/14 fail  61.8s  test_01_words_and_open test_04_conjunctions test_05_at_least_and_best test_06_without_and_unscored test_07_phrases test_08_ties_and_paging test_09_changing_statistics test_10_deletions_lower_ceilings test_11_replacing_and_commit_cost test_13_large_and_deep test_14_random_programs
+ties_drop_lower_numbers                 5/14 fail 117.9s  test_02_top_k_any test_05_at_least_and_best test_08_ties_and_paging test_09_changing_statistics test_14_random_programs
+topk_per_segment                        4/14 fail  73.9s  test_03_top_k_across_segments test_05_at_least_and_best test_06_without_and_unscored test_13_large_and_deep
+unscored_keeps_bound                    5/14 fail  24.4s  test_04_conjunctions test_06_without_and_unscored test_07_phrases test_13_large_and_deep test_14_random_programs
+problems: none

@@ -1,0 +1,32 @@
+{
+ "files": {
+  "LICENSE": "2a73984a2a4f14f625cabb99b8949c51707e4ecb66ac676a99bf91a68c472ec8",
+  "README.md": "ba642e374bc9fa8f2115169230a239b269bb85883c6757ecf11052a72014cf45",
+  "pyproject.toml": "8df5dfab1221f09fb5e69cf4db1d61a330b65d554a9c52e15961b1c0cf4c0402",
+  "docs/CONTRACT.md": "afd5dc4c52cf912405e4c3fe14028532faaf9ff17ca06a70168680f92afe947c",
+  "tests/test_documents.py": "8340f4a28451b7500b558b4a4ca9093a4d17dabfb87b55dba23ab4df0d35faa2",
+  "tests/test_queries.py": "337b99bf2de20925c9785129f805280130335eb1b0431d5acf495566d4d1a67a",
+  "tests/test_search.py": "595884ea60deaf3d5d9154dfe40ad19871e222bbdb7820cd792b073a851e3871",
+  "tests/test_segments.py": "d1a3386655f77a0349dcd770389fec42953f65f601926c9ce93579abe8ed640e",
+  "trawl/__init__.py": "9647e6d87ba4ae0f2f07a64804224eb2230229d83e22a4756a1ca665fc86ced8",
+  "trawl/__main__.py": "950de10e3b2177339092fb25a52c9d39bfe4d2e33fe616ec4faae90fdef42fc2",
+  "trawl/analysis.py": "4da2b49ade2b9d1bb2023da48cd2b08983b8e8ce2f80f73452cbcbace0cc7f3b",
+  "trawl/cli.py": "97dac220de980cf3968c8a677a607556dabbd6a599e052d0f314576c8b4213bb",
+  "trawl/index.py": "b3866c79acd2add6e8318f21e2018db5c0b53a1f6d53dd384a1ea83811a9a82b",
+  "trawl/layout.py": "6723ebdb933532bd6616d4c9c702cc2257e5590de60228554516f6479d1d8d56",
+  "trawl/matching.py": "5bf27248c042365702ec303f480fe01d34b0ecfcdb59eb27da2feeeffe99fa36",
+  "trawl/merging.py": "1e83f20997c642b06a153c75c292dd6bcacb93b122beb385fc037ec4836551d5",
+  "trawl/query.py": "10351cc6083231a8c49c8beeaacc29ecdf5720594b4f3d268b3e06b51f626820",
+  "trawl/results.py": "d036f88cb07d7202c24af3d1468de6a58447a838cf099bfe527452621bb7509c",
+  "trawl/statistics.py": "38a35b29813c3882a6ddd968d0fa55786edbf52d54efc805b0d74bf8071816e6",
+  "trawl/store.py": "77b534266157f0927cc4726c7efe2ead6c28922ad618d9265473ad20b66c3f85",
+  "trawl/writer.py": "791bc0b5a188971c1d9f708e3e59bd37a711a645e0a439a9e006ab40bd4069c9"
+ },
+ "hidden_literals": [
+  "_weak_and_strong",
+  "changing_statistics, at first",
+  "deletions_lower_ceilings, stars",
+  "replacing_and_commit_cost",
+  "short-lived 0"
+ ]
+}

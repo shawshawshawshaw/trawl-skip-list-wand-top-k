@@ -1,0 +1,6 @@
+Top 10 of 12000 made-up documents (Zipf words, four segments); original -> reference
+any of two common words            cells  427576 ->  82632 (5.2x)  CPU ms 20.2 -> 22.92 (0.9x) same hits True
+any of a common and a rarer word   cells  390676 ->  49234 (7.9x)  CPU ms 15.67 -> 15.74 (1.0x) same hits True
+both a rare and a common word      cells  381742 ->  10455 (36.5x)  CPU ms 12.21 -> 2.54 (4.8x) same hits True
+phrase of common words             cells  474110 -> 243743 (1.9x)  CPU ms 42.36 -> 29.17 (1.5x) same hits True
+one common word                    cells  253226 ->  44612 (5.7x)  CPU ms 16.59 -> 15.16 (1.1x) same hits True

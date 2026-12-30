@@ -1,0 +1,116 @@
+{
+  "reward": 0.9156,
+  "code_quality": 25.0,
+  "test_quality": 16.5625,
+  "scope": 25.0,
+  "style": 25.0,
+  "blocked": 0,
+  "resolved": 1,
+  "blocked_reasons": [],
+  "hidden_passed": 14,
+  "details": {
+    "hidden": {
+      "test_01_words_and_open": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_02_top_k_any": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_03_top_k_across_segments": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_04_conjunctions": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_05_at_least_and_best": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_06_without_and_unscored": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_07_phrases": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_08_ties_and_paging": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_09_changing_statistics": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_10_deletions_lower_ceilings": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_11_replacing_and_commit_cost": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_12_merging": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_13_large_and_deep": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_14_random_programs": {
+        "state": "passed",
+        "detail": ""
+      }
+    },
+    "test_quality": {
+      "files": [
+        "tests/test_contract_model.py",
+        "tests/test_costs_changes.py",
+        "tests/test_costs_layout.py",
+        "tests/test_costs_search.py"
+      ],
+      "mutants_total": 16,
+      "valid_cases": 15,
+      "invalid_cases": 0,
+      "fails_on_original": true,
+      "mutants_killed": {
+        "after_filtered_at_the_end": true,
+        "all_words_always_read": true,
+        "at_least_all_leads": false,
+        "ceilings_from_segment_statistics": true,
+        "ceilings_kept_after_delete": false,
+        "ceilings_lowered_at_level_zero_only": false,
+        "commit_reads_all_keys": true,
+        "df_counts_dead": true,
+        "directory_read_whole": false,
+        "merge_keeps_old_files": false,
+        "phrase_positions_for_any_word": false,
+        "ranges_in_number_order": false,
+        "ties_do_not_stop": true,
+        "ties_drop_lower_numbers": true,
+        "topk_per_segment": false,
+        "unscored_keeps_bound": false
+      }
+    },
+    "scope": {
+      "outside_scope": [],
+      "api_changes": [],
+      "changed_lines": 1209,
+      "before_scaling": 25.0
+    },
+    "style": {
+      "ruff_check": "clean",
+      "ruff_format": "clean",
+      "mypy": "clean",
+      "new_suppressions": 0,
+      "before_scaling": 25.0
+    },
+    "public_tests": "passed"
+  },
+  "seconds": 50.4
+}

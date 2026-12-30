@@ -1,0 +1,10 @@
+== hidden tests
+after_filtered_at_the_end               5/14 fail  98.5s  test_03_top_k_across_segments test_06_without_and_unscored test_08_ties_and_paging test_13_large_and_deep test_14_random_programs
+all_words_always_read                   5/14 fail 104.9s  test_04_conjunctions test_05_at_least_and_best test_06_without_and_unscored test_13_large_and_deep test_14_random_programs
+at_least_all_leads                      2/14 fail 119.8s  test_05_at_least_and_best test_13_large_and_deep
+ceilings_from_segment_statistics        9/14 fail  95.7s  test_01_words_and_open test_05_at_least_and_best test_06_without_and_unscored test_07_phrases test_08_ties_and_paging test_09_changing_statistics test_10_deletions_lower_ceilings test_12_merging test_14_random_programs
+ceilings_kept_after_delete              4/14 fail  94.6s  test_10_deletions_lower_ceilings test_12_merging test_13_large_and_deep test_14_random_programs
+ceilings_lowered_at_level_zero_only     2/14 fail 113.7s  test_12_merging test_14_random_programs
+commit_reads_all_keys                   3/14 fail  50.1s  test_11_replacing_and_commit_cost test_12_merging test_14_random_programs
+df_counts_dead                          9/14 fail  34.8s  test_01_words_and_open test_03_top_k_across_segments test_06_without_and_unscored test_08_ties_and_paging test_09_changing_statistics test_10_deletions_lower_ceilings test_11_replacing_and_commit_cost test_12_merging test_14_random_programs
+problems: none

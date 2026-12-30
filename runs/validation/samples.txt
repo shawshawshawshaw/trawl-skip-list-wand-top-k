@@ -1,0 +1,14 @@
+original: python -m trawl top --documents 4000 -> cells read: 186416 
+reference: python -m trawl top --documents 4000 -> cells read: 2252 
+original: python -m trawl both --documents 4000 -> cells read: 177500 
+reference: python -m trawl both --documents 4000 -> cells read: 3590 
+original: python -m trawl replace --documents 4000 -> cells read: 12064 commit total: 12205 
+reference: python -m trawl replace --documents 4000 -> cells read: 941 commit total: 1155 
+original: python -m trawl top --documents 16000 -> cells read: 741416 
+reference: python -m trawl top --documents 16000 -> cells read: 2852 
+original: python -m trawl both --documents 16000 -> cells read: 705500 
+reference: python -m trawl both --documents 16000 -> cells read: 6650 
+original: python -m trawl replace --documents 16000 -> cells read: 48064 commit total: 48205 
+reference: python -m trawl replace --documents 16000 -> cells read: 1133 commit total: 1347 
+original: python -m trawl merge -> cells read: 8502378 merge total: 8644156 
+reference: python -m trawl merge -> cells read: 162658 merge total: 351109 

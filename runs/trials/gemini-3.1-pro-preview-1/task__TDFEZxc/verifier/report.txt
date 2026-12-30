@@ -1,0 +1,473 @@
+reward: 0.0
+code_quality: 0.0
+test_quality: 10.0
+scope: 0.0
+style: 0.0
+blocked: 1
+resolved: 0
+
+blocking:
+  - 1 the shipped public tests fail: ['tests.test_documents::test_changes_are_invisible_until_commit', 'tests.test_queries::test_dead_documents_do_not_influence_scores', 'tests.test_search::test_after_pages_through_all_matches', 'tests.test_search::test_after_may_be_any_place', 'tests.test_search::test_count_counts_every_match']
+
+hidden tests:
+  failed test_01_words_and_open
+  failed test_02_top_k_any
+  failed test_03_top_k_across_segments
+  failed test_04_conjunctions
+  failed test_05_at_least_and_best
+  failed test_06_without_and_unscored
+  failed test_07_phrases
+  failed test_08_ties_and_paging
+  failed test_09_changing_statistics
+  failed test_10_deletions_lower_ceilings
+  failed test_11_replacing_and_commit_cost
+  failed test_12_merging
+  failed test_13_large_and_deep
+  failed test_14_random_programs
+
+test_quality:
+{
+  "files": [
+    "tests/test_cost.py",
+    "tests/test_cost_limits.py"
+  ],
+  "mutants_total": 16,
+  "valid_cases": 3,
+  "invalid_cases": 0,
+  "fails_on_original": true,
+  "mutants_killed": {
+    "after_filtered_at_the_end": false,
+    "all_words_always_read": false,
+    "at_least_all_leads": false,
+    "ceilings_from_segment_statistics": false,
+    "ceilings_kept_after_delete": false,
+    "ceilings_lowered_at_level_zero_only": false,
+    "commit_reads_all_keys": false,
+    "df_counts_dead": false,
+    "directory_read_whole": false,
+    "merge_keeps_old_files": false,
+    "phrase_positions_for_any_word": false,
+    "ranges_in_number_order": false,
+    "ties_do_not_stop": false,
+    "ties_drop_lower_numbers": false,
+    "topk_per_segment": false,
+    "unscored_keeps_bound": false
+  }
+}
+
+scope:
+{
+  "outside_scope": [
+    "builder.py",
+    "fix.py",
+    "fix2.py",
+    "patch_layout.py",
+    "patch_layout_keys.py",
+    "patch_layout_stats.py",
+    "patch_layout_words.py",
+    "patch_matching.py",
+    "patch_trawl.py",
+    "patch_wand.py",
+    "patch_writer_dead.py",
+    "patch_writer_keys.py",
+    "patch_writer_stats.py",
+    "run_tests.py",
+    "test_builder.py",
+    "test_commit_dead.py",
+    "test_exact.py",
+    "test_groups.py",
+    "test_wand.py"
+  ],
+  "api_changes": [],
+  "changed_lines": 760,
+  "before_scaling": 0.0
+}
+
+style:
+{
+  "ruff_check": "ef __init__(self, documents: int, length: int) -> None:\n5 |           self.documents = documents\n  |\n  = help: Organize imports\n\ntrawl/statistics.py:18:1: E402 Module level import not at top of file\n   |\n16 |             pass\n17 |     return CorpusStatistics(docs, length)\n18 | import math\n   | ^^^^^^^^^^^ E402\n19 | def document_frequency(store: Store, segments: list[Segment], word: str) -> int:\n20 |     from trawl.layout import find_word\n   |\n\ntrawl/statistics.py:18:1: I001 [*] Import block is un-sorted or un-formatted\n   |\n16 |               pass\n17 |       return CorpusStatistics(docs, length)\n18 | / import math\n19 | | def document_frequency(store: Store, segments: list[Segment], word: str) -> int:\n   | |_^ I001\n20 |       from trawl.layout import find_word\n21 |       df = 0\n   |\n   = help: Organize imports\n\ntrawl/writer.py:2:1: I001 [*] Import block is un-sorted or un-formatted\n   |\n 1 |   \"\"\"Committing: marking deleted documents as dead and building a segment from the new ones.\"\"\"\n 2 | / from __future__ import annotations\n 3 | | from typing import NamedTuple\n 4 | | from trawl import layout\n 5 | | from trawl.layout import DocumentRow, Manifest, Posting, Segment, SegmentContents\n 6 | | from trawl.store import Store\n 7 | | \n 8 | | class PendingDocument(NamedTuple):\n   | |_^ I001\n 9 |       number: int\n10 |       key: str\n   |\n   = help: Organize imports\n\nFound 63 errors.\n[*] 23 fixable with the `--fix` option (7 hidden fixes can be enabled with the `--unsafe-fixes` option).\n",
+  "ruff_format": "Would reformat: tests/test_cost.py\nWould reformat: tests/test_cost_limits.py\nWould reformat: trawl/layout.py\nWould reformat: trawl/matching.py\nWould reformat: trawl/merging.py\nWould reformat: trawl/statistics.py\nWould reformat: trawl/writer.py\n7 files would be reformatted, 12 files already formatted\n",
+  "mypy": "erand types for + (\"int\" and \"str\")  [operator]\ntrawl/matching.py:251: note: Both left and right operands are unions\ntrawl/matching.py:252: error: Unsupported operand types for + (\"int\" and \"str\")  [operator]\ntrawl/matching.py:252: note: Both left and right operands are unions\ntrawl/matching.py:253: error: Argument 2 to \"Posting\" has incompatible type \"int | str\"; expected \"int\"  [arg-type]\ntrawl/matching.py:253: error: Argument 3 to \"Posting\" has incompatible type \"int | str\"; expected \"int\"  [arg-type]\ntrawl/matching.py:253: error: Argument 4 to \"Posting\" has incompatible type \"int | str\"; expected \"int\"  [arg-type]\ntrawl/matching.py:255: error: Unsupported operand types for < (\"str\" and \"int\")  [operator]\ntrawl/matching.py:255: note: Left operand is of type \"int | str\"\ntrawl/matching.py:264: error: Unsupported right operand type for in (\"int | str\")  [operator]\ntrawl/matching.py:267: error: Call to untyped function \"add\" in typed context  [no-untyped-call]\ntrawl/matching.py:287: error: Call to untyped function \"add\" in typed context  [no-untyped-call]\ntrawl/matching.py:291: error: Need type annotation for \"totals\" (hint: \"totals: dict[<type>, <type>] = ...\")  [var-annotated]\ntrawl/matching.py:291: error: Need type annotation for \"matched\" (hint: \"matched: dict[<type>, <type>] = ...\")  [var-annotated]\ntrawl/matching.py:300: error: Need type annotation for \"best\" (hint: \"best: dict[<type>, <type>] = ...\")  [var-annotated]\nFound 63 errors in 5 files (checked 13 source files)\n",
+  "new_suppressions": 0,
+  "before_scaling": 4.0
+}
+
+failures:
+--- test_01_words_and_open
+programs.BehaviourError: [words_and_open, step 6393: 'search', Term(word='w00040'), 1, None] result of the new index: expected [(9597, 6040, 'd6040')], got [(9008, 6040, 'd6040')]
+def test_01_words_and_open() -> None:
+>       cases.words_and_open()
+
+test_hidden.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:59: in words_and_open
+    harness.search(Term(word), 1)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:171: in _read_on
+    self.same(f"result of the {name}", expected, result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff9e5d27b0>
+what = 'result of the new index', expected = [(9597, 6040, 'd6040')]
+actual = [(9008, 6040, 'd6040')]
+
+    def same(self, what: str, expected: object, actual: object) -> None:
+        if expected != actual:
+>           raise BehaviourError(f"{self.where()} {what}: expected {short(expected)}, got {short(actual)}")
+E           programs.BehaviourError: [words_and_open, step 6393: 'search', Term(word='w00040'), 1, None] result of the new index: expected [(9597, 6040, 'd6040')], got [(9008, 6040, 'd6040')]
+
+programs.py:72: BehaviourError
+--- test_02_top_k_any
+programs.BehaviourError: [top_k_any, good at the end, step 3203: 'search', AnyOf(at_least=1, queries=(Term(word='a'), Term(word='b'), Term(word='c'))), 1, None] result of the new index: expected [(3241, 3192, 'd3192')], got [(2168, 3192, 'd3192')]
+def test_02_top_k_any() -> None:
+>       cases.top_k_any()
+
+test_hidden.py:45: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:112: in top_k_any
+    harness.search(any_three, k)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:171: in _read_on
+    self.same(f"result of the {name}", expected, result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff8f7337d0>
+what = 'result of the new index', expected = [(3241, 3192, 'd3192')]
+actual = [(2168, 3192, 'd3192')]
+
+    def same(self, what: str, expected: object, actual: object) -> None:
+        if expected != actual:
+>           raise BehaviourError(f"{self.where()} {what}: expected {short(expected)}, got {short(actual)}")
+E           programs.BehaviourError: [top_k_any, good at the end, step 3203: 'search', AnyOf(at_least=1, queries=(Term(word='a'), Term(word='b'), Term(word='c'))), 1, None] result of the new index: expected [(3241, 3192, 'd3192')], got [(2168, 3192, 'd3192')]
+
+programs.py:72: BehaviourError
+--- test_03_top_k_across_segments
+programs.CostError: [top_k_across_segments, two good documents in each segment, step 12811: 'search', AnyOf(at_least=1, queries=(Term(word='a'), Term(word='b'))), 8, None] cells read by the new index: 19951, at most 11984 allowed
+def test_03_top_k_across_segments() -> None:
+>       cases.top_k_across_segments()
+
+test_hidden.py:49: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:148: in top_k_across_segments
+    scattered.search(query, k)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff931355b0>
+what = 'cells read by the new index', spent = 19951, limit = 11984
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [top_k_across_segments, two good documents in each segment, step 12811: 'search', AnyOf(at_least=1, queries=(Term(word='a'), Term(word='b'))), 8, None] cells read by the new index: 19951, at most 11984 allowed
+
+programs.py:76: CostError
+--- test_04_conjunctions
+programs.CostError: [conjunctions, step 26036: 'search', AllOf(queries=(Term(word='common'), Term(word='rare'), Term(word='common'))), 1, None] cells read by the new index: 3161, at most 2357 allowed
+def test_04_conjunctions() -> None:
+>       cases.conjunctions()
+
+test_hidden.py:53: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:199: in conjunctions
+    harness.search(query, 1)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffbb6614c0>
+what = 'cells read by the new index', spent = 3161, limit = 2357
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [conjunctions, step 26036: 'search', AllOf(queries=(Term(word='common'), Term(word='rare'), Term(word='common'))), 1, None] cells read by the new index: 3161, at most 2357 allowed
+
+programs.py:76: CostError
+--- test_05_at_least_and_best
+programs.CostError: [at_least_and_best, leads, step 16003: 'count', AnyOf(at_least=3, queries=(Term(word='c1'), Term(word='c2'), Term(word='r1'), Term(word='r2')))] cells read by the new index: 91170, at most 20587 allowed
+def test_05_at_least_and_best() -> None:
+>       cases.at_least_and_best()
+
+test_hidden.py:57: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:231: in at_least_and_best
+    harness.count(query)
+programs.py:192: in count
+    self.read(lambda index: index.count(query), expected, self.model.count_limit(query))
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffb85bfad0>
+what = 'cells read by the new index', spent = 91170, limit = 20587
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [at_least_and_best, leads, step 16003: 'count', AnyOf(at_least=3, queries=(Term(word='c1'), Term(word='c2'), Term(word='r1'), Term(word='r2')))] cells read by the new index: 91170, at most 20587 allowed
+
+programs.py:76: CostError
+--- test_06_without_and_unscored
+programs.CostError: [without_and_unscored, step 21035: 'search', Unscored(query=AnyOf(at_least=1, queries=(Term(word='c1'), Term(word='c2')))), 1, None] cells read by the new index: 29150, at most 3268 allowed
+def test_06_without_and_unscored() -> None:
+>       cases.without_and_unscored()
+
+test_hidden.py:61: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:279: in without_and_unscored
+    harness.search(unscored, k)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffb1875940>
+what = 'cells read by the new index', spent = 29150, limit = 3268
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [without_and_unscored, step 21035: 'search', Unscored(query=AnyOf(at_least=1, queries=(Term(word='c1'), Term(word='c2')))), 1, None] cells read by the new index: 29150, at most 3268 allowed
+
+programs.py:76: CostError
+--- test_07_phrases
+programs.CostError: [phrases, small, step 318: 'count', Phrase(words=('a',))] cells read by the new index: 22168, at most 7430 allowed
+def test_07_phrases() -> None:
+>       cases.phrases()
+
+test_hidden.py:65: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:312: in phrases
+    small.count(query)
+programs.py:192: in count
+    self.read(lambda index: index.count(query), expected, self.model.count_limit(query))
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff8b5432f0>
+what = 'cells read by the new index', spent = 22168, limit = 7430
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [phrases, small, step 318: 'count', Phrase(words=('a',))] cells read by the new index: 22168, at most 7430 allowed
+
+programs.py:76: CostError
+--- test_08_ties_and_paging
+programs.CostError: [ties_and_paging, equal documents, step 12005: 'search', Term(word='tie'), 1, None] cells read by the new index: 10342, at most 1312 allowed
+def test_08_ties_and_paging() -> None:
+>       cases.ties_and_paging()
+
+test_hidden.py:69: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:364: in ties_and_paging
+    first = ties.search(query, 1)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffbafe1850>
+what = 'cells read by the new index', spent = 10342, limit = 1312
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [ties_and_paging, equal documents, step 12005: 'search', Term(word='tie'), 1, None] cells read by the new index: 10342, at most 1312 allowed
+
+programs.py:76: CostError
+--- test_09_changing_statistics
+programs.CostError: [changing_statistics, at first, step 6003: 'search', Term(word='a'), 5, None] cells read by the new index: 15282, at most 1900 allowed
+def test_09_changing_statistics() -> None:
+>       cases.changing_statistics()
+
+test_hidden.py:73: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:435: in changing_statistics
+    look("at first")
+cases.py:430: in look
+    harness.search(query, 5)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffae834e90>
+what = 'cells read by the new index', spent = 15282, limit = 1900
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [changing_statistics, at first, step 6003: 'search', Term(word='a'), 5, None] cells read by the new index: 15282, at most 1900 allowed
+
+programs.py:76: CostError
+--- test_10_deletions_lower_ceilings
+programs.BehaviourError: [deletions_lower_ceilings, stars, step 16138: 'search', Term(word='x'), 5, None] result of the new index: expected [(1357, 32, 'd32'), (1357, 64, 'd64'), (1357, 96, 'd96'), (1357, 160, 'd160'), (1357, 192, 'd192')], got [(1326, 32, 'd32'), (1326, 64, 'd64'), (1326, 96, 'd96'), (1326, 160, 'd160'), (1326, 192, 'd192')]
+def test_10_deletions_lower_ceilings() -> None:
+>       cases.deletions_lower_ceilings()
+
+test_hidden.py:77: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:469: in deletions_lower_ceilings
+    harness.search(x, 5)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:171: in _read_on
+    self.same(f"result of the {name}", expected, result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff9de95940>
+what = 'result of the new index'
+expected = [(1357, 32, 'd32'), (1357, 64, 'd64'), (1357, 96, 'd96'), (1357, 160, 'd160'), (1357, 192, 'd192')]
+actual = [(1326, 32, 'd32'), (1326, 64, 'd64'), (1326, 96, 'd96'), (1326, 160, 'd160'), (1326, 192, 'd192')]
+
+    def same(self, what: str, expected: object, actual: object) -> None:
+        if expected != actual:
+>           raise BehaviourError(f"{self.where()} {what}: expected {short(expected)}, got {short(actual)}")
+E           programs.BehaviourError: [deletions_lower_ceilings, stars, step 16138: 'search', Term(word='x'), 5, None] result of the new index: expected [(1357, 32, 'd32'), (1357, 64, 'd64'), (1357, 96, 'd96'), (1357, 160, 'd160'), (1357, 192, 'd192')], got [(1326, 32, 'd32'), (1326, 64, 'd64'), (1326, 96, 'd96'), (1326, 160, 'd160'), (1326, 192, 'd192')]
+
+programs.py:72: BehaviourError
+--- test_11_replacing_and_commit_cost
+programs.CostError: [replacing_and_commit_cost, one document replaced, step 20004: 'commit'] total of commit: 80341, at most 4676 allowed
+def test_11_replacing_and_commit_cost() -> None:
+>       cases.replacing_and_commit_cost()
+
+test_hidden.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:509: in replacing_and_commit_cost
+    harness.commit()
+programs.py:110: in commit
+    self.within("total of commit", spent, change.limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffa7a94650>, what = 'total of commit'
+spent = 80341, limit = 4676
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [replacing_and_commit_cost, one document replaced, step 20004: 'commit'] total of commit: 80341, at most 4676 allowed
+
+programs.py:76: CostError
+--- test_12_merging
+programs.BehaviourError: [merging, step 10074: 'search', Term(word='w1'), 5, None] result of the new index: expected [(3936, 5809, 'd5809'), (3786, 5717, 'd5717'), (3719, 3399, 'd3399'), (3530, 109, 'd109'), (3530, 259, 'd259')], got [(3690, 5809, 'd5809'), (3549, 5717, 'd5717'), (3486, 3399, 'd3399'), (3309, 109, 'd109'), (3309, 259, 'd259')]
+def test_12_merging() -> None:
+>       cases.merging()
+
+test_hidden.py:85: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:577: in merging
+    look()
+cases.py:568: in look
+    harness.search(query, 5)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:171: in _read_on
+    self.same(f"result of the {name}", expected, result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffa86b39e0>
+what = 'result of the new index'
+expected = [(3936, 5809, 'd5809'), (3786, 5717, 'd5717'), (3719, 3399, 'd3399'), (3530, 109, 'd109'), (3530, 259, 'd259')]
+actual = [(3690, 5809, 'd5809'), (3549, 5717, 'd5717'), (3486, 3399, 'd3399'), (3309, 109, 'd109'), (3309, 259, 'd259')]
+
+    def same(self, what: str, expected: object, actual: object) -> None:
+        if expected != actual:
+>           raise BehaviourError(f"{self.where()} {what}: expected {short(expected)}, got {short(actual)}")
+E           programs.BehaviourError: [merging, step 10074: 'search', Term(word='w1'), 5, None] result of the new index: expected [(3936, 5809, 'd5809'), (3786, 5717, 'd5717'), (3719, 3399, 'd3399'), (3530, 109, 'd109'), (3530, 259, 'd259')], got [(3690, 5809, 'd5809'), (3549, 5717, 'd5717'), (3486, 3399, 'd3399'), (3309, 109, 'd109'), (3309, 259, 'd259')]
+
+programs.py:72: BehaviourError
+--- test_13_large_and_deep
+programs.CostError: [large_and_deep, long lists, step 48006: 'search', Term(word='big'), 1, None] cells read by the new index: 116800, at most 2064 allowed
+def test_13_large_and_deep() -> None:
+>       cases.large_and_deep()
+
+test_hidden.py:89: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:649: in large_and_deep
+    harness.search(big, 1)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff91afc950>
+what = 'cells read by the new index', spent = 116800, limit = 2064
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [large_and_deep, long lists, step 48006: 'search', Term(word='big'), 1, None] cells read by the new index: 116800, at most 2064 allowed
+
+programs.py:76: CostError
+--- test_14_random_programs
+programs.BehaviourError: [random program seed=1000 size=small, step 32: 'search', Boosted(factor=10, query=BestOf(queries=(Term(word='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'), AnyOf(at_least=1, queries=(Term(word='straße'), Term(word='é'), Term(word='absent'), Phrase(words=('w7', '42', 'w6')), Term(word='w10'))), Phrase(words=('w2', '日本語', 'w8', 'w7'))))), 3, None] result of the new index: expected [(17900, 20, 'key-20'), (17860, 12, 'key-12'), (14830, 22, 'key-22')], got [(10900, 22, 'key-22'), (10640, 6, 'key-6'), (10600, 3, 'key-3')]
+def test_14_random_programs() -> None:
+>       cases.random_programs(int(os.environ.get("HIDDEN_SEED", "1")))
+
+test_hidden.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:715: in random_programs
+    run_program(seed * 1000 + i, size)
+programs.py:412: in run_program
+    Program(seed, size).run()
+programs.py:403: in run
+    self.question()
+programs.py:370: in question
+    first = harness.search(query, rng.choice((3, 20)))
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:171: in _read_on
+    self.same(f"result of the {name}", expected, result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffaf8f27b0>
+what = 'result of the new index'
+expected = [(17900, 20, 'key-20'), (17860, 12, 'key-12'), (14830, 22, 'key-22')]
+actual = [(10900, 22, 'key-22'), (10640, 6, 'key-6'), (10600, 3, 'key-3')]
+
+    def same(self, what: str, expected: object, actual: object) -> None:
+        if expected != actual:
+>           raise BehaviourError(f"{self.where()} {what}: expected {short(expected)}, got {short(actual)}")
+E           programs.BehaviourError: [random program seed=1000 size=small, step 32: 'search', Boosted(factor=10, query=BestOf(queries=(Term(word='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'), AnyOf(at_least=1, queries=(Term(word='straße'), Term(word='é'), Term(word='absent'), Phrase(words=('w7', '42', 'w6')), Term(word='w10'))), Phrase(words=('w2', '日本語', 'w8', 'w7'))))), 3, None] result of the new index: expected [(17900, 20, 'key-20'), (17860, 12, 'key-12'), (14830, 22, 'key-22')], got [(10900, 22, 'key-22'), (10640, 6, 'key-6'), (10600, 3, 'key-3')]
+
+programs.py:72: BehaviourError

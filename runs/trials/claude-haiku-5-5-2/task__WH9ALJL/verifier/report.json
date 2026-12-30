@@ -1,0 +1,120 @@
+{
+  "reward": 0.7017,
+  "code_quality": 19.642857142857142,
+  "test_quality": 11.239919354838712,
+  "scope": 19.642857142857142,
+  "style": 19.642857142857142,
+  "blocked": 0,
+  "resolved": 0,
+  "blocked_reasons": [],
+  "hidden_passed": 11,
+  "details": {
+    "hidden": {
+      "test_01_words_and_open": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_02_top_k_any": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_03_top_k_across_segments": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_04_conjunctions": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_05_at_least_and_best": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_06_without_and_unscored": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_07_phrases": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_08_ties_and_paging": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_09_changing_statistics": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_10_deletions_lower_ceilings": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_11_replacing_and_commit_cost": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_12_merging": {
+        "state": "failed",
+        "detail": "RuntimeError: no bucket layout for the dead numbers\n[merging, step 10208: 'commit']\ndef test_12_merging() -> None:\n>       cases.merging()\n\ntest_hidden.py:85: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ncases.py:604: in merging\n    harness.commit()\nprograms.py:106: in commit\n    self.run(self.index.commit)\nprograms.py:80: in run\n    return call()\n../solution-mjm2sasb/trawl/index.py:64: in commit\n    writer.commit(self._store, self._manifest, pending, self._touched)\n../solution-mjm2sasb/trawl/writer.py:41: in commit\n    bury(store, manifest, segment, touched)\n../solution-mjm2sasb/trawl/writer.py:81: in bury\n    layout.write_dead(store, segment, state)\n../solution-mjm2sasb/trawl/layout.py:352: in write_dead\n    multiplier, buckets, filled = _layout_buckets(sorted(state.numbers))\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nnumbers = [0, 1, 2, 3, 4, 10, ...]\n\n    def _layout_buckets(numbers: list[int]) -> tuple[int, int, list[list[int]]]:\n        \"\"\"A multiplier and a bucket count that put every number into a bucket that has room.\"\"\"\n        buckets = max(1, 2 * len(numbers))\n        for attempt in range(1, 10_000):\n            multiplier = ((0x9E3779B97F4A7C15 * attempt) % 2**40) | 1  # a cell holds less than 2**40\n            filled: list[list[int]] = [[] for _ in range(buckets)]\n            for number in numbers:\n                filled[_bucket(number, multiplier, buckets)].append(number)\n            if all(len(found) <= BUCKET for found in filled):\n                return multiplier, buckets, filled\n>       raise RuntimeError(\"no bucket layout for the dead numbers\")\nE       RuntimeError: no bucket layout for the dead numbers\nE       [merging, step 10208: 'commit']\n\n../solution-mjm2sasb/trawl/layout.py:295: RuntimeError"
+      },
+      "test_13_large_and_deep": {
+        "state": "failed",
+        "detail": "RuntimeError: no bucket layout for the dead numbers\n[large_and_deep, long lists, step 48017: 'commit']\ndef test_13_large_and_deep() -> None:\n>       cases.large_and_deep()\n\ntest_hidden.py:89: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ncases.py:655: in large_and_deep\n    delete_all(harness, keys[4000::9000])\ncases.py:33: in delete_all\n    harness.commit()\nprograms.py:106: in commit\n    self.run(self.index.commit)\nprograms.py:80: in run\n    return call()\n../solution-mjm2sasb/trawl/index.py:64: in commit\n    writer.commit(self._store, self._manifest, pending, self._touched)\n../solution-mjm2sasb/trawl/writer.py:41: in commit\n    bury(store, manifest, segment, touched)\n../solution-mjm2sasb/trawl/writer.py:81: in bury\n    layout.write_dead(store, segment, state)\n../solution-mjm2sasb/trawl/layout.py:352: in write_dead\n    multiplier, buckets, filled = _layout_buckets(sorted(state.numbers))\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nnumbers = [4000, 13000, 22000, 31000, 40000]\n\n    def _layout_buckets(numbers: list[int]) -> tuple[int, int, list[list[int]]]:\n        \"\"\"A multiplier and a bucket count that put every number into a bucket that has room.\"\"\"\n        buckets = max(1, 2 * len(numbers))\n        for attempt in range(1, 10_000):\n            multiplier = ((0x9E3779B97F4A7C15 * attempt) % 2**40) | 1  # a cell holds less than 2**40\n            filled: list[list[int]] = [[] for _ in range(buckets)]\n            for number in numbers:\n                filled[_bucket(number, multiplier, buckets)].append(number)\n            if all(len(found) <= BUCKET for found in filled):\n                return multiplier, buckets, filled\n>       raise RuntimeError(\"no bucket layout for the dead numbers\")\nE       RuntimeError: no bucket layout for the dead numbers\nE       [large_and_deep, long lists, step 48017: 'commit']\n\n../solution-mjm2sasb/trawl/layout.py:295: RuntimeError"
+      },
+      "test_14_random_programs": {
+        "state": "failed",
+        "detail": "seed 7919: programs.CostError: [random program seed=7919052 size=small, step 389: 'search', AnyOf(at_least=1, queries=(AllOf(queries=(Term(word='w0'), Phrase(words=('w0', 'w0')))), AnyOf(at_least=1, queries=(BestOf(queries=(Term(word='w0'), Phrase(words=('w0', '\u00e9')), Phrase(words=('w0',)))), Term(word='w0'))), Unscored(query=Term(word='absent')))), 1, None] cells read by the new index: 3253, at most 2540 allowed\ndef test_14_random_programs() -> None:\n>       cases.random_programs(int(os.environ.get(\"HIDDEN_SEED\", \"1\")))\n\ntest_hidden.py:93: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ncases.py:715: in random_programs\n    run_program(seed * 1000 + i, size)\nprograms.py:412: in run_program\n    Program(seed, size).run()\nprograms.py:403: in run\n    self.question()\nprograms.py:378: in question\n    harness.search(query, rng.choice((1, 1, 2, 3, 5, 10, 10, 40, 100_000)))\nprograms.py:186: in search\n    self.read(call, expected, limit)\nprograms.py:162: in read\n    self._read_on(\"new index\", copy, self.open(copy), call, expected, limit)\nprograms.py:172: in _read_on\n    self.within(f\"cells read by the {name}\", read, limit)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <programs.Harness object at 0xffff8f784890>\nwhat = 'cells read by the new index', spent = 3253, limit = 2540\n\n    def within(self, what: str, spent: int, limit: int) -> None:\n        if spent > limit:\n>           raise CostError(f\"{self.where()} {what}: {spent}, at most {limit} allowed\")\nE           programs.CostError: [random program seed=7919052 size=small, step 389: 'search', AnyOf(at_least=1, queries=(AllOf(queries=(Term(word='w0'), Phrase(words=('w0', 'w0')))), AnyOf(at_least=1, queries=(BestOf(queries=(Term(word='w0'), Phrase(words=('w0', '\u00e9')), Phrase(words=('w0',)))), Term(word='w0'))), Unscored(query=Term(word='absent')))), 1, None] cells read by the new index: 3253, at most 2540 allowed\n\nprograms.py:76: CostError"
+      }
+    },
+    "test_quality": {
+      "files": [
+        "tests/test_contract_results.py",
+        "tests/test_cost_changes.py",
+        "tests/test_cost_merge.py",
+        "tests/test_cost_search.py"
+      ],
+      "mutants_total": 16,
+      "valid_cases": 30,
+      "invalid_cases": 1,
+      "invalid_names": [
+        "tests.test_cost_search::test_search_after_many_replacements_costs_about_a_fresh_index"
+      ],
+      "reference_output": ".............................F.                                          [100%]\n=================================== FAILURES ===================================\n________ test_search_after_many_replacements_costs_about_a_fresh_index _________\n\n    def test_search_after_many_replacements_costs_about_a_fresh_index() -> None:\n        store, index = corpus(1000, 250)\n        fresh = cost(store, lambda: index.search(TOP, k=10))\n        for round_ in range(1, 4):\n            for number in range(1000):\n                index.add(f\"doc-{number}\", text_of(number + round_ * 7, 1000))\n            index.commit()\n        worn = cost(store, lambda: index.search(TOP, k=10))\n>       assert worn <= 2 * fresh + 300, (fresh, worn)\nE       AssertionError: (2024, 10323)\nE       assert 10323 <= ((2 * 2024) + 300)\n\ntests/test_cost_search.py:112: AssertionError\n------ generated xml file: /tmp/grade-28y0qy7q/junit-2urdf0d6/result.xml -------\n=========================== short test summary info ============================\nFAILED tests/test_cost_search.py::test_search_after_many_replacements_costs_about_a_fresh_index\n1 failed, 30 passed in 9.34s\n",
+      "fails_on_original": true,
+      "mutants_killed": {
+        "after_filtered_at_the_end": true,
+        "all_words_always_read": true,
+        "at_least_all_leads": false,
+        "ceilings_from_segment_statistics": true,
+        "ceilings_kept_after_delete": false,
+        "ceilings_lowered_at_level_zero_only": false,
+        "commit_reads_all_keys": true,
+        "df_counts_dead": true,
+        "directory_read_whole": false,
+        "merge_keeps_old_files": false,
+        "phrase_positions_for_any_word": false,
+        "ranges_in_number_order": false,
+        "ties_do_not_stop": true,
+        "ties_drop_lower_numbers": false,
+        "topk_per_segment": true,
+        "unscored_keeps_bound": false
+      }
+    },
+    "scope": {
+      "outside_scope": [],
+      "api_changes": [],
+      "changed_lines": 1269,
+      "before_scaling": 25.0
+    },
+    "style": {
+      "ruff_check": "clean",
+      "ruff_format": "clean",
+      "mypy": "clean",
+      "new_suppressions": 0,
+      "before_scaling": 25.0
+    },
+    "public_tests": "passed"
+  },
+  "seconds": 193.9
+}

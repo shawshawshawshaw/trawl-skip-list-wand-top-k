@@ -1,0 +1,149 @@
+{
+    "schema_version": 1,
+    "id": "793dd3b4-aab6-4d9d-a3e2-71f3af8fe787",
+    "task_name": "trawl/bounded-top-k",
+    "trial_name": "task__mPk6EnL",
+    "trial_uri": "file://<workdir>/runs/trials/gemini-3.1-pro-preview-2/task__mPk6EnL",
+    "task_id": {
+        "path": "task"
+    },
+    "source": null,
+    "task_checksum": "cceb45c5462236a0769b0fafb0adc04dd9d607ce723429b70b47630cc3157dd8",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": "task",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "task__mPk6EnL",
+        "trials_dir": "<workdir>/runs/trials/gemini-3.1-pro-preview-2",
+        "install_only": false,
+        "atif_versions": null,
+        "atif_allow_major_conversion": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "trial_agent:HostCliAgent",
+            "import_path": null,
+            "model_name": "gemini-3.1-pro-preview",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "cli": "gemini",
+                "reasoning": "high"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "440405f4-79cb-462b-b300-f10e70509393",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "host-cli",
+        "version": "1",
+        "model_info": {
+            "name": "gemini-3.1-pro-preview",
+            "provider": "vertex_ai"
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.1281,
+            "code_quality": 0.0,
+            "test_quality": 12.81,
+            "scope": 0.0,
+            "style": 0.0,
+            "blocked": 0,
+            "resolved": 0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": {
+        "exception_type": "RuntimeError",
+        "exception_message": "gemini exited with 1, see stderr.txt",
+        "exception_traceback": "Traceback (most recent call last):\n  File \"<path>/single_step.py\", line 77, in _run_agent\n    await self._run_agent_phase(\n  File \"<path>/trial.py\", line 808, in _run_agent_phase\n    await wait_for_real_time(\n  File \"<path>/deadline.py\", line 56, in wait_for_real_time\n    result = await aw\n             ^^^^^^^^\n  File \"<workdir>/harness/trial_agent.py\", line 137, in run\n    raise RuntimeError(f\"{self.cli} exited with {proc.returncode}, see stderr.txt\")\nRuntimeError: gemini exited with 1, see stderr.txt\n",
+        "occurred_at": "2026-12-29T10:37:44.091039Z",
+        "policy": {
+            "should_retry": true,
+            "should_grade": true,
+            "has_valid_reward": true
+        }
+    },
+    "started_at": "2026-12-29T09:24:29.872153Z",
+    "finished_at": "2026-12-29T10:37:58.313437Z",
+    "environment_setup": {
+        "started_at": "2026-12-29T09:24:30.039498Z",
+        "finished_at": "2026-12-29T09:24:36.364666Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-29T09:24:36.365319Z",
+        "finished_at": "2026-12-29T09:24:36.714221Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-29T09:24:36.716739Z",
+        "finished_at": "2026-12-29T10:37:44.051717Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-29T10:37:44.509932Z",
+        "finished_at": "2026-12-29T10:37:56.836679Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

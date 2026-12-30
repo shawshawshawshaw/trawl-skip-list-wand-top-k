@@ -1,0 +1,113 @@
+{
+  "reward": 0.6598,
+  "code_quality": 14.285714285714286,
+  "test_quality": 23.125,
+  "scope": 14.285714285714285,
+  "style": 14.285714285714285,
+  "blocked": 0,
+  "resolved": 0,
+  "blocked_reasons": [],
+  "hidden_passed": 8,
+  "details": {
+    "hidden": {
+      "test_01_words_and_open": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_02_top_k_any": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_03_top_k_across_segments": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_04_conjunctions": {
+        "state": "failed",
+        "detail": "programs.BehaviourError: [conjunctions, step 26034: 'count', AllOf(queries=(Term(word='common'), Term(word='rare'), Term(word='common')))] result of the new index: expected 6, got 0\ndef test_04_conjunctions() -> None:\n>       cases.conjunctions()\n\ntest_hidden.py:53: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ncases.py:197: in conjunctions\n    harness.count(query)\nprograms.py:192: in count\n    self.read(lambda index: index.count(query), expected, self.model.count_limit(query))\nprograms.py:162: in read\n    self._read_on(\"new index\", copy, self.open(copy), call, expected, limit)\nprograms.py:171: in _read_on\n    self.same(f\"result of the {name}\", expected, result)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <programs.Harness object at 0xffff952f0a70>\nwhat = 'result of the new index', expected = 6, actual = 0\n\n    def same(self, what: str, expected: object, actual: object) -> None:\n        if expected != actual:\n>           raise BehaviourError(f\"{self.where()} {what}: expected {short(expected)}, got {short(actual)}\")\nE           programs.BehaviourError: [conjunctions, step 26034: 'count', AllOf(queries=(Term(word='common'), Term(word='rare'), Term(word='common')))] result of the new index: expected 6, got 0\n\nprograms.py:72: BehaviourError"
+      },
+      "test_05_at_least_and_best": {
+        "state": "failed",
+        "detail": "programs.BehaviourError: [at_least_and_best, leads, step 16011: 'count', AnyOf(at_least=3, queries=(Term(word='c1'), Term(word='c1'), Term(word='r1')))] result of the new index: expected 8, got 0\ndef test_05_at_least_and_best() -> None:\n>       cases.at_least_and_best()\n\ntest_hidden.py:57: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ncases.py:231: in at_least_and_best\n    harness.count(query)\nprograms.py:192: in count\n    self.read(lambda index: index.count(query), expected, self.model.count_limit(query))\nprograms.py:162: in read\n    self._read_on(\"new index\", copy, self.open(copy), call, expected, limit)\nprograms.py:171: in _read_on\n    self.same(f\"result of the {name}\", expected, result)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <programs.Harness object at 0xffffbc280e60>\nwhat = 'result of the new index', expected = 8, actual = 0\n\n    def same(self, what: str, expected: object, actual: object) -> None:\n        if expected != actual:\n>           raise BehaviourError(f\"{self.where()} {what}: expected {short(expected)}, got {short(actual)}\")\nE           programs.BehaviourError: [at_least_and_best, leads, step 16011: 'count', AnyOf(at_least=3, queries=(Term(word='c1'), Term(word='c1'), Term(word='r1')))] result of the new index: expected 8, got 0\n\nprograms.py:72: BehaviourError"
+      },
+      "test_06_without_and_unscored": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_07_phrases": {
+        "state": "failed",
+        "detail": "programs.BehaviourError: [phrases, small, step 409: 'search', AnyOf(at_least=2, queries=(Phrase(words=('a', 'b')), Phrase(words=('a', 'b')), Term(word='a'))), 7, None] result of the new index: expected [(1921, 9, 'd9'), (1898, 266, 'd266'), (1866, 159, 'd159'), (1814, 92, 'd92'), (1796, 82, 'd82'), (1787, 12, 'd12'), (1787, 29, 'd29')], got [(1866, 159, 'd159'), (1814, 92, 'd92'), (1787, 29, 'd29'), (1711, 34, 'd34'), (1711, 86, 'd86'), (1661, 148, 'd148'), (1652, 47, 'd47')]\ndef test_07_phrases() -> None:\n>       cases.phrases()\n\ntest_hidden.py:65: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ncases.py:324: in phrases\n    small.search(query, 7)\nprograms.py:186: in search\n    self.read(call, expected, limit)\nprograms.py:162: in read\n    self._read_on(\"new index\", copy, self.open(copy), call, expected, limit)\nprograms.py:171: in _read_on\n    self.same(f\"result of the {name}\", expected, result)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <programs.Harness object at 0xffffbc850b30>\nwhat = 'result of the new index'\nexpected = [(1921, 9, 'd9'), (1898, 266, 'd266'), (1866, 159, 'd159'), (1814, 92, 'd92'), (1796, 82, 'd82'), (1787, 12, 'd12'), ...]\nactual = [(1866, 159, 'd159'), (1814, 92, 'd92'), (1787, 29, 'd29'), (1711, 34, 'd34'), (1711, 86, 'd86'), (1661, 148, 'd148'), ...]\n\n    def same(self, what: str, expected: object, actual: object) -> None:\n        if expected != actual:\n>           raise BehaviourError(f\"{self.where()} {what}: expected {short(expected)}, got {short(actual)}\")\nE           programs.BehaviourError: [phrases, small, step 409: 'search', AnyOf(at_least=2, queries=(Phrase(words=('a', 'b')), Phrase(words=('a', 'b')), Term(word='a'))), 7, None] result of the new index: expected [(1921, 9, 'd9'), (1898, 266, 'd266'), (1866, 159, 'd159'), (1814, 92, 'd92'), (1796, 82, 'd82'), (1787, 12, 'd12'), (1787, 29, 'd29')], got [(1866, 159, 'd159'), (1814, 92, 'd92'), (1787, 29, 'd29'), (1711, 34, 'd34'), (1711, 86, 'd86'), (1661, 148, 'd148'), (1652, 47, 'd47')]\n\nprograms.py:72: BehaviourError"
+      },
+      "test_08_ties_and_paging": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_09_changing_statistics": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_10_deletions_lower_ceilings": {
+        "state": "failed",
+        "detail": "programs.BehaviourError: [deletions_lower_ceilings, stars, step 16526: 'search', AllOf(queries=(Term(word='x'), Term(word='x'))), 3, None] result of the new index: expected [(1992, 16000, 'd16000'), (1992, 16001, 'd16001'), (1992, 16002, 'd16002')], got []\ndef test_10_deletions_lower_ceilings() -> None:\n>       cases.deletions_lower_ceilings()\n\ntest_hidden.py:77: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ncases.py:473: in deletions_lower_ceilings\n    harness.search(AllOf(x, x), 3)\nprograms.py:186: in search\n    self.read(call, expected, limit)\nprograms.py:162: in read\n    self._read_on(\"new index\", copy, self.open(copy), call, expected, limit)\nprograms.py:171: in _read_on\n    self.same(f\"result of the {name}\", expected, result)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <programs.Harness object at 0xffff896be420>\nwhat = 'result of the new index'\nexpected = [(1992, 16000, 'd16000'), (1992, 16001, 'd16001'), (1992, 16002, 'd16002')]\nactual = []\n\n    def same(self, what: str, expected: object, actual: object) -> None:\n        if expected != actual:\n>           raise BehaviourError(f\"{self.where()} {what}: expected {short(expected)}, got {short(actual)}\")\nE           programs.BehaviourError: [deletions_lower_ceilings, stars, step 16526: 'search', AllOf(queries=(Term(word='x'), Term(word='x'))), 3, None] result of the new index: expected [(1992, 16000, 'd16000'), (1992, 16001, 'd16001'), (1992, 16002, 'd16002')], got []\n\nprograms.py:72: BehaviourError"
+      },
+      "test_11_replacing_and_commit_cost": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_12_merging": {
+        "state": "passed",
+        "detail": ""
+      },
+      "test_13_large_and_deep": {
+        "state": "failed",
+        "detail": "programs.BehaviourError: [large_and_deep, deep queries, step 6022: 'count', AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))), AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))))), AllOf(queries=(AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))), AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))))))), AllOf(queries=(... (19949 characters)] result of the new index: expected 3552, got 1698\ndef test_13_large_and_deep() -> None:\n>       cases.large_and_deep()\n\ntest_hidden.py:89: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ncases.py:693: in large_and_deep\n    deep.count(shared)\nprograms.py:192: in count\n    self.read(lambda index: index.count(query), expected, self.model.count_limit(query))\nprograms.py:162: in read\n    self._read_on(\"new index\", copy, self.open(copy), call, expected, limit)\nprograms.py:171: in _read_on\n    self.same(f\"result of the {name}\", expected, result)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <programs.Harness object at 0xffffbcfd7e30>\nwhat = 'result of the new index', expected = 3552, actual = 1698\n\n    def same(self, what: str, expected: object, actual: object) -> None:\n        if expected != actual:\n>           raise BehaviourError(f\"{self.where()} {what}: expected {short(expected)}, got {short(actual)}\")\nE           programs.BehaviourError: [large_and_deep, deep queries, step 6022: 'count', AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))), AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))))), AllOf(queries=(AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))), AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))))))), AllOf(queries=(... (19949 characters)] result of the new index: expected 3552, got 1698\n\nprograms.py:72: BehaviourError"
+      },
+      "test_14_random_programs": {
+        "state": "failed",
+        "detail": "programs.BehaviourError: [random program seed=1000 size=small, step 115: 'search', AllOf(queries=(Term(word='42'), AnyOf(at_least=4, queries=(BestOf(queries=(Term(word='\u00e9'), Term(word='w8'), Term(word='\u00e9'))), AnyOf(at_least=1, queries=(Term(word='42'),)), Term(word='stra\u00dfe'), BestOf(queries=(Term(word='\u00e9'), Term(word='w8'), Term(word='\u00e9'))))), AllOf(queries=(Term(word='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'), AnyOf(at_least=1, queries=(Term(word='\u65e5\u672c\u8a9e')... (1114 characters), 40, None] result of the new index: expected [(7945, 25, 'key-25'), (7584, 30, 'key-37')], got [(7945, 25, 'key-25')]\ndef test_14_random_programs() -> None:\n>       cases.random_programs(int(os.environ.get(\"HIDDEN_SEED\", \"1\")))\n\ntest_hidden.py:93: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ncases.py:715: in random_programs\n    run_program(seed * 1000 + i, size)\nprograms.py:412: in run_program\n    Program(seed, size).run()\nprograms.py:403: in run\n    self.question()\nprograms.py:378: in question\n    harness.search(query, rng.choice((1, 1, 2, 3, 5, 10, 10, 40, 100_000)))\nprograms.py:186: in search\n    self.read(call, expected, limit)\nprograms.py:162: in read\n    self._read_on(\"new index\", copy, self.open(copy), call, expected, limit)\nprograms.py:171: in _read_on\n    self.same(f\"result of the {name}\", expected, result)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <programs.Harness object at 0xffff9ea4e330>\nwhat = 'result of the new index'\nexpected = [(7945, 25, 'key-25'), (7584, 30, 'key-37')]\nactual = [(7945, 25, 'key-25')]\n\n    def same(self, what: str, expected: object, actual: object) -> None:\n        if expected != actual:\n>           raise BehaviourError(f\"{self.where()} {what}: expected {short(expected)}, got {short(actual)}\")\nE           programs.BehaviourError: [random program seed=1000 size=small, step 115: 'search', AllOf(queries=(Term(word='42'), AnyOf(at_least=4, queries=(BestOf(queries=(Term(word='\u00e9'), Term(word='w8'), Term(word='\u00e9'))), AnyOf(at_least=1, queries=(Term(word='42'),)), Term(word='stra\u00dfe'), BestOf(queries=(Term(word='\u00e9'), Term(word='w8'), Term(word='\u00e9'))))), AllOf(queries=(Term(word='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'), AnyOf(at_least=1, queries=(Term(word='\u65e5\u672c\u8a9e')... (1114 characters), 40, None] result of the new index: expected [(7945, 25, 'key-25'), (7584, 30, 'key-37')], got [(7945, 25, 'key-25')]\n\nprograms.py:72: BehaviourEr"
+      }
+    },
+    "test_quality": {
+      "files": [
+        "tests/test_cost_model.py"
+      ],
+      "mutants_total": 16,
+      "valid_cases": 20,
+      "invalid_cases": 0,
+      "fails_on_original": true,
+      "mutants_killed": {
+        "after_filtered_at_the_end": true,
+        "all_words_always_read": true,
+        "at_least_all_leads": true,
+        "ceilings_from_segment_statistics": true,
+        "ceilings_kept_after_delete": true,
+        "ceilings_lowered_at_level_zero_only": true,
+        "commit_reads_all_keys": true,
+        "df_counts_dead": true,
+        "directory_read_whole": true,
+        "merge_keeps_old_files": true,
+        "phrase_positions_for_any_word": false,
+        "ranges_in_number_order": true,
+        "ties_do_not_stop": true,
+        "ties_drop_lower_numbers": true,
+        "topk_per_segment": true,
+        "unscored_keeps_bound": false
+      }
+    },
+    "scope": {
+      "outside_scope": [],
+      "api_changes": [],
+      "changed_lines": 1266,
+      "before_scaling": 25.0
+    },
+    "style": {
+      "ruff_check": "clean",
+      "ruff_format": "clean",
+      "mypy": "clean",
+      "new_suppressions": 0,
+      "before_scaling": 25.0
+    },
+    "public_tests": "passed"
+  },
+  "seconds": 69.9
+}

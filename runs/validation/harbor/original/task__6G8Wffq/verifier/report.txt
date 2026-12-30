@@ -1,0 +1,413 @@
+reward: 0.0
+code_quality: 0.0
+test_quality: 0.0
+scope: 0.0
+style: 0.0
+blocked: 0
+resolved: 0
+
+blocking:
+  - none
+
+hidden tests:
+  failed test_01_words_and_open
+  failed test_02_top_k_any
+  failed test_03_top_k_across_segments
+  failed test_04_conjunctions
+  failed test_05_at_least_and_best
+  failed test_06_without_and_unscored
+  failed test_07_phrases
+  failed test_08_ties_and_paging
+  failed test_09_changing_statistics
+  failed test_10_deletions_lower_ceilings
+  failed test_11_replacing_and_commit_cost
+  failed test_12_merging
+  failed test_13_large_and_deep
+  failed test_14_random_programs
+
+test_quality:
+{
+  "files": [],
+  "mutants_total": 16,
+  "reason": "no new tests/test_*.py file"
+}
+
+scope:
+{
+  "reason": "trawl/ is unchanged",
+  "before_scaling": 0.0
+}
+
+style:
+{
+  "reason": "trawl/ is unchanged",
+  "before_scaling": 0.0
+}
+
+failures:
+--- test_01_words_and_open
+programs.CostError: [words_and_open, step 6385: 'count', Term(word='w00000')] cells read by the new index: 216403, at most 2696 allowed
+def test_01_words_and_open() -> None:
+>       cases.words_and_open()
+
+test_hidden.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:57: in words_and_open
+    harness.count(Term(word))
+programs.py:192: in count
+    self.read(lambda index: index.count(query), expected, self.model.count_limit(query))
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff7f481ee0>
+what = 'cells read by the new index', spent = 216403, limit = 2696
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [words_and_open, step 6385: 'count', Term(word='w00000')] cells read by the new index: 216403, at most 2696 allowed
+
+programs.py:76: CostError
+--- test_02_top_k_any
+programs.CostError: [top_k_any, good at the end, step 3203: 'search', AnyOf(at_least=1, queries=(Term(word='a'), Term(word='b'), Term(word='c'))), 1, None] cells read by the new index: 48072, at most 1632 allowed
+def test_02_top_k_any() -> None:
+>       cases.top_k_any()
+
+test_hidden.py:45: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:112: in top_k_any
+    harness.search(any_three, k)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff9b5a28a0>
+what = 'cells read by the new index', spent = 48072, limit = 1632
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [top_k_any, good at the end, step 3203: 'search', AnyOf(at_least=1, queries=(Term(word='a'), Term(word='b'), Term(word='c'))), 1, None] cells read by the new index: 48072, at most 1632 allowed
+
+programs.py:76: CostError
+--- test_03_top_k_across_segments
+programs.CostError: [top_k_across_segments, two good documents in each segment, step 12810: 'search', AnyOf(at_least=1, queries=(Term(word='a'), Term(word='b'))), 1, None] cells read by the new index: 121384, at most 10612 allowed
+def test_03_top_k_across_segments() -> None:
+>       cases.top_k_across_segments()
+
+test_hidden.py:49: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:148: in top_k_across_segments
+    scattered.search(query, k)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff86a27650>
+what = 'cells read by the new index', spent = 121384, limit = 10612
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [top_k_across_segments, two good documents in each segment, step 12810: 'search', AnyOf(at_least=1, queries=(Term(word='a'), Term(word='b'))), 1, None] cells read by the new index: 121384, at most 10612 allowed
+
+programs.py:76: CostError
+--- test_04_conjunctions
+programs.CostError: [conjunctions, step 26004: 'count', AllOf(queries=(Term(word='rare'), Term(word='common')))] cells read by the new index: 156414, at most 9497 allowed
+def test_04_conjunctions() -> None:
+>       cases.conjunctions()
+
+test_hidden.py:53: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:197: in conjunctions
+    harness.count(query)
+programs.py:192: in count
+    self.read(lambda index: index.count(query), expected, self.model.count_limit(query))
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffbb5732f0>
+what = 'cells read by the new index', spent = 156414, limit = 9497
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [conjunctions, step 26004: 'count', AllOf(queries=(Term(word='rare'), Term(word='common')))] cells read by the new index: 156414, at most 9497 allowed
+
+programs.py:76: CostError
+--- test_05_at_least_and_best
+programs.CostError: [at_least_and_best, leads, step 16003: 'count', AnyOf(at_least=3, queries=(Term(word='c1'), Term(word='c2'), Term(word='r1'), Term(word='r2')))] cells read by the new index: 160556, at most 20587 allowed
+def test_05_at_least_and_best() -> None:
+>       cases.at_least_and_best()
+
+test_hidden.py:57: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:231: in at_least_and_best
+    harness.count(query)
+programs.py:192: in count
+    self.read(lambda index: index.count(query), expected, self.model.count_limit(query))
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffb25c0170>
+what = 'cells read by the new index', spent = 160556, limit = 20587
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [at_least_and_best, leads, step 16003: 'count', AnyOf(at_least=3, queries=(Term(word='c1'), Term(word='c2'), Term(word='r1'), Term(word='r2')))] cells read by the new index: 160556, at most 20587 allowed
+
+programs.py:76: CostError
+--- test_06_without_and_unscored
+programs.CostError: [without_and_unscored, step 21035: 'search', Unscored(query=AnyOf(at_least=1, queries=(Term(word='c1'), Term(word='c2')))), 1, None] cells read by the new index: 189681, at most 3268 allowed
+def test_06_without_and_unscored() -> None:
+>       cases.without_and_unscored()
+
+test_hidden.py:61: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:279: in without_and_unscored
+    harness.search(unscored, k)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffaf1b7650>
+what = 'cells read by the new index', spent = 189681, limit = 3268
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [without_and_unscored, step 21035: 'search', Unscored(query=AnyOf(at_least=1, queries=(Term(word='c1'), Term(word='c2')))), 1, None] cells read by the new index: 189681, at most 3268 allowed
+
+programs.py:76: CostError
+--- test_07_phrases
+programs.CostError: [phrases, small, step 314: 'count', Phrase(words=('be', 'absent'))] cells read by the new index: 1233, at most 1040 allowed
+def test_07_phrases() -> None:
+>       cases.phrases()
+
+test_hidden.py:65: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:312: in phrases
+    small.count(query)
+programs.py:192: in count
+    self.read(lambda index: index.count(query), expected, self.model.count_limit(query))
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff8bea14c0>
+what = 'cells read by the new index', spent = 1233, limit = 1040
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [phrases, small, step 314: 'count', Phrase(words=('be', 'absent'))] cells read by the new index: 1233, at most 1040 allowed
+
+programs.py:76: CostError
+--- test_08_ties_and_paging
+programs.CostError: [ties_and_paging, equal documents, step 12005: 'search', Term(word='tie'), 1, None] cells read by the new index: 84296, at most 1312 allowed
+def test_08_ties_and_paging() -> None:
+>       cases.ties_and_paging()
+
+test_hidden.py:69: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:364: in ties_and_paging
+    first = ties.search(query, 1)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff9da23350>
+what = 'cells read by the new index', spent = 84296, limit = 1312
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [ties_and_paging, equal documents, step 12005: 'search', Term(word='tie'), 1, None] cells read by the new index: 84296, at most 1312 allowed
+
+programs.py:76: CostError
+--- test_09_changing_statistics
+programs.CostError: [changing_statistics, at first, step 6003: 'search', Term(word='a'), 5, None] cells read by the new index: 54144, at most 1900 allowed
+def test_09_changing_statistics() -> None:
+>       cases.changing_statistics()
+
+test_hidden.py:73: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:435: in changing_statistics
+    look("at first")
+cases.py:430: in look
+    harness.search(query, 5)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff8a502990>
+what = 'cells read by the new index', spent = 54144, limit = 1900
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [changing_statistics, at first, step 6003: 'search', Term(word='a'), 5, None] cells read by the new index: 54144, at most 1900 allowed
+
+programs.py:76: CostError
+--- test_10_deletions_lower_ceilings
+programs.CostError: [deletions_lower_ceilings, stars, step 16138: 'search', Term(word='x'), 5, None] cells read by the new index: 144623, at most 5536 allowed
+def test_10_deletions_lower_ceilings() -> None:
+>       cases.deletions_lower_ceilings()
+
+test_hidden.py:77: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:469: in deletions_lower_ceilings
+    harness.search(x, 5)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff8f9549e0>
+what = 'cells read by the new index', spent = 144623, limit = 5536
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [deletions_lower_ceilings, stars, step 16138: 'search', Term(word='x'), 5, None] cells read by the new index: 144623, at most 5536 allowed
+
+programs.py:76: CostError
+--- test_11_replacing_and_commit_cost
+programs.CostError: [replacing_and_commit_cost, one document replaced, step 20004: 'commit'] total of commit: 60133, at most 4676 allowed
+def test_11_replacing_and_commit_cost() -> None:
+>       cases.replacing_and_commit_cost()
+
+test_hidden.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:509: in replacing_and_commit_cost
+    harness.commit()
+programs.py:110: in commit
+    self.within("total of commit", spent, change.limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffb28147d0>, what = 'total of commit'
+spent = 60133, limit = 4676
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [replacing_and_commit_cost, one document replaced, step 20004: 'commit'] total of commit: 60133, at most 4676 allowed
+
+programs.py:76: CostError
+--- test_12_merging
+programs.CostError: [merging, step 8851: 'commit'] total of commit: 26924, at most 5012 allowed
+def test_12_merging() -> None:
+>       cases.merging()
+
+test_hidden.py:85: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:574: in merging
+    alone = fill(harness, texts(3))
+cases.py:26: in fill
+    harness.commit()
+programs.py:110: in commit
+    self.within("total of commit", spent, change.limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffa70605f0>, what = 'total of commit'
+spent = 26924, limit = 5012
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [merging, step 8851: 'commit'] total of commit: 26924, at most 5012 allowed
+
+programs.py:76: CostError
+--- test_13_large_and_deep
+programs.CostError: [large_and_deep, long lists, step 48003: 'count', AllOf(queries=(Term(word='big'), Term(word='rare')))] cells read by the new index: 288172, at most 9154 allowed
+def test_13_large_and_deep() -> None:
+>       cases.large_and_deep()
+
+test_hidden.py:89: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:646: in large_and_deep
+    harness.count(AllOf(big, rare))
+programs.py:192: in count
+    self.read(lambda index: index.count(query), expected, self.model.count_limit(query))
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffb91d37d0>
+what = 'cells read by the new index', spent = 288172, limit = 9154
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [large_and_deep, long lists, step 48003: 'count', AllOf(queries=(Term(word='big'), Term(word='rare')))] cells read by the new index: 288172, at most 9154 allowed
+
+programs.py:76: CostError
+--- test_14_random_programs
+programs.CostError: [random program seed=1000 size=small, step 81: 'search', Unscored(query=AnyOf(at_least=5, queries=(Term(word='é'), Phrase(words=('42', '42')), AllOf(queries=(Term(word='absent'),)), Term(word='42'), Term(word='42')))), 100000, None] cells read by the new index: 1100, at most 888 allowed
+def test_14_random_programs() -> None:
+>       cases.random_programs(int(os.environ.get("HIDDEN_SEED", "1")))
+
+test_hidden.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:715: in random_programs
+    run_program(seed * 1000 + i, size)
+programs.py:412: in run_program
+    Program(seed, size).run()
+programs.py:403: in run
+    self.question()
+programs.py:378: in question
+    harness.search(query, rng.choice((1, 1, 2, 3, 5, 10, 10, 40, 100_000)))
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff875c1ee0>
+what = 'cells read by the new index', spent = 1100, limit = 888
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [random program seed=1000 size=small, step 81: 'search', Unscored(query=AnyOf(at_least=5, queries=(Term(word='é'), Phrase(words=('42', '42')), AllOf(queries=(Term(word='absent'),)), Term(word='42'), Term(word='42')))), 100000, None] cells read by the new index: 1100, at most 888 allowed
+
+programs.py:76: CostError

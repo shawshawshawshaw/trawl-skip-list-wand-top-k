@@ -1,0 +1,80 @@
+{
+    "schema_version": 1,
+    "id": "440405f4-79cb-462b-b300-f10e70509393",
+    "started_at": "2026-12-29T01:24:29.192895",
+    "updated_at": "2026-12-29T02:37:58.369531",
+    "finished_at": "2026-12-29T02:37:58.369531",
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 1,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "host-cli__gemini-3.1-pro-preview__adhoc": {
+                "n_trials": 1,
+                "n_errors": 1,
+                "metrics": [
+                    {
+                        "blocked": 0.0,
+                        "code_quality": 0.0,
+                        "resolved": 0.0,
+                        "reward": 0.1281,
+                        "scope": 0.0,
+                        "style": 0.0,
+                        "test_quality": 12.81
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "0.1281": [
+                            "task__mPk6EnL"
+                        ]
+                    },
+                    "code_quality": {
+                        "0.0": [
+                            "task__mPk6EnL"
+                        ]
+                    },
+                    "test_quality": {
+                        "12.81": [
+                            "task__mPk6EnL"
+                        ]
+                    },
+                    "scope": {
+                        "0.0": [
+                            "task__mPk6EnL"
+                        ]
+                    },
+                    "style": {
+                        "0.0": [
+                            "task__mPk6EnL"
+                        ]
+                    },
+                    "blocked": {
+                        "0": [
+                            "task__mPk6EnL"
+                        ]
+                    },
+                    "resolved": {
+                        "0": [
+                            "task__mPk6EnL"
+                        ]
+                    }
+                },
+                "exception_stats": {
+                    "RuntimeError": [
+                        "task__mPk6EnL"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null
+    }
+}

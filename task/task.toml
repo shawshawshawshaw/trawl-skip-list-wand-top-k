@@ -1,0 +1,25 @@
+schema_version = "1.4"
+
+[task]
+name = "trawl/bounded-top-k"
+description = "Bring the read and write cost of a small full-text search engine kernel within its contract without changing results"
+keywords = ["performance-optimization", "search-engine", "inverted-index", "top-k", "bm25", "skip-lists", "python"]
+
+[metadata]
+category = "performance-optimization"
+domain = "search-engine-kernel"
+difficulty = "expert"
+language = "python"
+license = "MIT"
+
+[agent]
+timeout_sec = 7200.0
+
+[verifier]
+timeout_sec = 3600.0
+
+[environment]
+build_timeout_sec = 1200.0
+cpus = 2
+memory_mb = 2048
+storage_mb = 4096

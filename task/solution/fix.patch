@@ -1,0 +1,2283 @@
+--- a/trawl/index.py
++++ b/trawl/index.py
+@@ -1,95 +1,154 @@
+-"""The index: the changes that wait for a commit, and the way in to everything else."""
++"""The index: the manifest, the changes that wait for a commit, and the calls on both.
++
++The file ``manifest`` holds the next document number, the next segment id, the total length
++of the live documents, and (id, first, last, documents, dead) for every segment.
++"""
+ 
+ from __future__ import annotations
+ 
+-from collections.abc import Sequence
+-from typing import Any
+-
+-from trawl import layout, matching, merging, writer
++from trawl import layout, matching, merging
+ from trawl.analysis import tokenize
+-from trawl.layout import Manifest
+ from trawl.query import Query
+ from trawl.results import Hit, SegmentInfo
+-from trawl.store import MAX_STRING, Store
+-from trawl.writer import PendingDocument
++from trawl.store import Store
++from trawl.writer import Document, kill, write_segment
++
++MANIFEST = "manifest"
++HEADER = 3
++ENTRY = 5
++
++
++def _check_key(key: str) -> str:
++    if not isinstance(key, str) or not 1 <= len(key) <= 64:
++        raise ValueError(f"not a key: {key!r:.80}")
++    return str.__str__(key)
+ 
+ 
+ class Index:
+-    """A full-text index in a store. Make one with :meth:`create` or :meth:`open`."""
++    """A search index in a store. Use ``create`` or ``open``."""
+ 
+-    def __init__(self, store: Store, manifest: Manifest) -> None:
++    def __init__(self, store: Store, cells: list[int]) -> None:
+         self._store = store
+-        self._manifest = manifest
+-        # The number the next document gets. The manifest keeps the one of the last commit.
+-        self._next_number = manifest.next_number
+-        self._pending: dict[str, PendingDocument] = {}
+-        self._touched: set[str] = set()
++        self._committed_number, self._next_segment, self._total_length = cells[:HEADER]
++        self._next_number = self._committed_number
++        self._segments: list[matching.Segment] = [
++            (cells[at], SegmentInfo(*cells[at + 1 : at + ENTRY])) for at in range(HEADER, len(cells), ENTRY)
++        ]
++        # key -> (number, words) of the document to add, or None to only delete
++        self._pending: dict[str, tuple[int, list[str]] | None] = {}
+ 
+     @classmethod
+     def create(cls, store: Store) -> Index:
+-        """Start an empty index in a store without files."""
+         if store.names():
+-            raise ValueError("an index can only be created in an empty store")
+-        manifest = Manifest()
+-        layout.write_manifest(store, manifest)
+-        return cls(store, manifest)
++            raise ValueError("the store is not empty")
++        store.write(MANIFEST, (0, 0, 0))
++        return cls(store, [0, 0, 0])
+ 
+     @classmethod
+     def open(cls, store: Store) -> Index:
+-        """Open the index that is in the store."""
+-        return cls(store, layout.read_manifest(store))
++        if MANIFEST not in store.names():
++            raise LookupError("there is no index in the store")
++        return cls(store, layout.numbers(store, MANIFEST))
++
++    def _write_manifest(self) -> None:
++        cells = [self._committed_number, self._next_segment, self._total_length]
++        for segment, info in self._segments:
++            cells += (segment, *info)
++        self._store.replace(MANIFEST, cells)
++
++    def __len__(self) -> int:
++        return sum(info.documents - info.dead for _, info in self._segments)
++
++    @property
++    def segments(self) -> tuple[SegmentInfo, ...]:
++        return tuple(info for _, info in self._segments)
+ 
+     def add(self, key: str, text: str) -> int:
+-        """Add a document, in the place of any other with that key, and return its number."""
+-        key = _checked_key(key)
++        """Add a document, or replace the one with this key, at the next commit. Returns its number."""
++        key = _check_key(key)
+         words = tokenize(text)
+         number = self._next_number
+         self._next_number += 1
+-        self._pending[key] = PendingDocument(number, key, words)
+-        self._touched.add(key)
++        self._pending[key] = (number, words)
+         return number
+ 
+     def delete(self, key: str) -> None:
+-        """Delete the document with that key, if there is one."""
+-        key = _checked_key(key)
+-        self._pending.pop(key, None)
+-        self._touched.add(key)
++        """Delete the document with this key, if there is one, at the next commit."""
++        self._pending[_check_key(key)] = None
+ 
+     def commit(self) -> None:
+-        """Make the calls of :meth:`add` and :meth:`delete` since the last commit visible."""
+-        if not self._touched:
++        if not self._pending:
+             return
+-        self._manifest.next_number = self._next_number
+-        pending = sorted(self._pending.values())
+-        writer.commit(self._store, self._manifest, pending, self._touched)
++        dying: dict[int, list[int]] = {}  # place of the segment -> ordinals
++        for key in self._pending:
++            found = self._find(key)
++            if found:
++                dying.setdefault(found[0], []).append(found[1])
++        for place, ordinals in sorted(dying.items()):
++            segment, info = self._segments[place]
++            self._total_length -= kill(self._store, segment, info.dead, ordinals)
++            self._segments[place] = (segment, info._replace(dead=info.dead + len(ordinals)))
++        self._add_segment()
++        self._committed_number = self._next_number
+         self._pending = {}
+-        self._touched = set()
++        self._write_manifest()
++
++    def _find(self, key: str) -> tuple[int, int] | None:
++        """(place of the segment, ordinal) of the live document with a key."""
++        for place in range(len(self._segments) - 1, -1, -1):
++            segment, info = self._segments[place]
++            name = layout.file(segment, "keys")
++            at = layout.search_tree(self._store, name, info.documents, key)
++            if at is None:
++                continue
++            tree = self._store.size(name) - info.documents
++            ordinal = int(self._store.read(name, tree + at, tree + at + 1)[0])
++            gone = layout.file(segment, "gone")
++            if not info.dead or layout.search_tree(self._store, gone, info.dead, ordinal) is None:
++                return place, ordinal
++        return None
++
++    def _add_segment(self) -> None:
++        new = sorted((change[0], key, change[1]) for key, change in self._pending.items() if change)
++        if not new:
++            return
++        docs = []
++        postings: dict[str, list[tuple[int, list[int]]]] = {}
++        for ordinal, (number, key, words) in enumerate(new):
++            docs.append(Document(number, key, len(words)))
++            self._total_length += len(words)
++            where: dict[str, list[int]] = {}
++            for position, word in enumerate(words):
++                where.setdefault(word, []).append(position)
++            for word, positions in where.items():
++                postings.setdefault(word, []).append((ordinal, positions))
++        self._segments.append(self._new_segment(docs, postings))
++
++    def _new_segment(self, docs: list[Document], postings: dict[str, list[tuple[int, list[int]]]]) -> matching.Segment:
++        segment = self._next_segment
++        self._next_segment += 1
++        write_segment(self._store, segment, docs, postings)
++        return segment, SegmentInfo(docs[0].number, docs[-1].number, len(docs), 0)
+ 
+     def merge(self, start: int = 0, stop: int | None = None) -> None:
+-        """Replace ``segments[start:stop]`` by one segment with their live documents."""
+-        merging.merge(self._store, self._manifest, start, stop)
++        """Replace the segments ``segments[start:stop]`` by one with their live documents."""
++        chosen = range(len(self._segments))[start:stop]
++        if not chosen:
++            return
++        old = self._segments[chosen.start : chosen.stop]
++        docs, postings = merging.read_live(self._store, [(segment, info.dead) for segment, info in old])
++        new = [self._new_segment(docs, postings)] if docs else []
++        self._segments[chosen.start : chosen.stop] = new
++        self._write_manifest()
++        for segment, info in old:
++            for part in layout.FIXED_FILES + (layout.DEAD_FILES if info.dead else ()):
++                self._store.remove(layout.file(segment, part))
+ 
+-    def search(self, query: Query, k: int = 10, after: Sequence[Any] | None = None) -> list[Hit]:
+-        """The best ``k`` matching documents, or the best ``k`` of those ranked after ``after``."""
+-        return matching.search(self._store, self._manifest.segments, query, k, after)
++    def search(self, query: Query, k: int = 10, after: tuple[int, ...] | None = None) -> list[Hit]:
++        if k < 1:
++            raise ValueError("k must be at least 1")
++        place = None if after is None else (after[0], after[1])
++        return matching.search(self._store, self._segments, self._total_length, query, k, place)
+ 
+     def count(self, query: Query) -> int:
+-        """The number of matching documents."""
+-        return matching.count(self._store, self._manifest.segments, query)
+-
+-    def __len__(self) -> int:
+-        return sum(segment.documents - segment.dead for segment in self._manifest.segments)
+-
+-    @property
+-    def segments(self) -> tuple[SegmentInfo, ...]:
+-        """A description of each segment, in order."""
+-        return tuple(
+-            SegmentInfo(segment.first, segment.last, segment.documents, segment.dead)
+-            for segment in self._manifest.segments
+-        )
+-
+-
+-def _checked_key(key: str) -> str:
+-    if not isinstance(key, str) or not 0 < len(key) <= MAX_STRING:
+-        raise ValueError(f"a key is a string of 1 to {MAX_STRING} characters, not {key!r:.80}")
+-    return str.__str__(key)
++        return matching.count(self._store, self._segments, self._total_length, query)
+--- a/trawl/layout.py
++++ b/trawl/layout.py
+@@ -1,250 +1,184 @@
+-"""The files of an index: what they are called, what is in them, how they are read and written.
++"""The files of a segment and how single things are read from them.
+ 
+-One file, ``manifest``, names the segments. Each segment has six files:
++A segment with the id ``i`` has the following files. The first seven are written once; the last
++three exist only if documents of the segment have died and are replaced by every commit that
++kills more of them.
+ 
+-``documents``
+-    for each document, by number: number, key, length
+-``forward``
+-    for each document, by number: number, how many different words it has, those words
+-``words``
+-    the dictionary, sorted by word: word, number of postings, first posting, first position
+-``postings``
+-    for each word of the dictionary, for each document that contains it: number, count, length
+-``positions``
+-    the positions of the words, in the order of the postings
+-``dead``
+-    the numbers of the dead documents, in ascending order
++``i.docs``       a DocRow per document, by number; the place of a row is the *ordinal* of the document
++``i.keys``       a search tree over the keys, followed by the ordinals in the same order
++``i.words``      a WordRow per word, by word
++``i.blocks``     for every word with more than one group: (first, last, count, length) per group,
++                 all groups of level 0, then all of level 1, and so on up to below the top group
++``i.postings``   (number, count, length, start of positions) per posting, by word and number
++``i.positions``  the positions of all postings
++``i.forward``    for every document the ordinals of its words in ``i.words``
+ 
+-``first posting`` counts postings, not cells; ``first position`` counts cells.
++``i.gone``       a search tree over the ordinals of the dead documents
++``i.dead``       a DeadRow per word that is in a dead document, by word
++``i.patches``    per such word: the numbers of its dead documents, then (group, count) and
++                 (group, length) pairs for the groups whose ceiling is no longer the one in the files above
+ """
+ 
+ from __future__ import annotations
+ 
+-from collections.abc import Iterable
+-from dataclasses import dataclass, field
++from collections.abc import Sequence
+ from typing import NamedTuple, cast
+ 
+ from trawl.store import Cell, Store
+ 
+-FORMAT = 1
+-MANIFEST = "manifest"
+-PARTS = ("documents", "forward", "words", "postings", "positions", "dead")
++GROUP = 16  # postings of a group of level 0
++PARTS = 8  # groups of level j in a group of level j + 1
++FAN = 8  # cells of a node of a search tree
+ 
+-HEADER_CELLS = 4
+-SEGMENT_CELLS = 8
+-DOCUMENT_CELLS = 3
+-WORD_CELLS = 4
+-POSTING_CELLS = 3
++FIXED_FILES = ("docs", "keys", "words", "blocks", "postings", "positions", "forward")
++DEAD_FILES = ("gone", "dead", "patches")
++
++BLOCK = 4  # cells of a row of ``blocks``
++POSTING = 4  # cells of a row of ``postings``
+ 
+ 
+-@dataclass
+-class Segment:
+-    """The manifest's description of one segment."""
++class DocRow(NamedTuple):
++    number: int
++    length: int
++    key: str
++    forward_start: int
++    words: int
+ 
+-    name: int
++
++class WordRow(NamedTuple):
++    word: str
++    postings_start: int
++    postings: int
++    blocks_start: int
+     first: int
+     last: int
+-    documents: int
+-    dead: int
+-    words: int
+-    postings: int
+-    positions: int
+-
+-    def file(self, part: str) -> str:
+-        """The name of one of the files of the segment."""
+-        return f"s{self.name}.{part}"
++    top_count: int  # highest count and
++    top_length: int  # lowest length of the group of all postings
+ 
+ 
+-@dataclass
+-class Manifest:
+-    """The state of an index as of its last commit or merge."""
+-
+-    next_number: int = 0
+-    next_segment: int = 0
+-    segments: list[Segment] = field(default_factory=list)
+-
+-    def take_segment_name(self) -> int:
+-        """A name that no segment of this index has had before."""
+-        name = self.next_segment
+-        self.next_segment += 1
+-        return name
++class DeadRow(NamedTuple):
++    word: str
++    dead: int
++    counts: int  # number of (group, count) pairs
++    lengths: int  # number of (group, length) pairs
++    start: int
+ 
+ 
+-class DocumentRow(NamedTuple):
+-    """One entry of the document table."""
++class Patch(NamedTuple):
++    """What deaths have changed about one word. A group is numbered by its place in ``blocks``,
++    counted from the first block of the word; the group of all postings comes after the last one."""
+ 
+-    number: int
+-    key: str
+-    length: int
++    dead: list[int]
++    counts: dict[int, int]  # 0: the group has no live document
++    lengths: dict[int, int]
+ 
+ 
+-class WordEntry(NamedTuple):
+-    """One entry of the dictionary."""
+-
+-    postings: int  # how many postings the word has
+-    first_posting: int
+-    first_position: int
++def file(segment: int, part: str) -> str:
++    return f"{segment}.{part}"
+ 
+ 
+-class Posting(NamedTuple):
+-    """One document that contains a word."""
+-
+-    number: int
+-    times: int  # how often the word occurs in it
+-    length: int
++def group_counts(postings: int) -> list[int]:
++    """The number of groups on each level, up to the level that has only one."""
++    counts = [(postings + GROUP - 1) // GROUP]
++    while counts[-1] > 1:
++        counts.append((counts[-1] + PARTS - 1) // PARTS)
++    return counts
+ 
+ 
+-@dataclass
+-class SegmentContents:
+-    """Everything that goes into the files of a new segment."""
+-
+-    documents: list[DocumentRow] = field(default_factory=list)
+-    forward: list[tuple[int, list[str]]] = field(default_factory=list)
+-    postings: dict[str, list[Posting]] = field(default_factory=dict)
+-    positions: dict[str, list[int]] = field(default_factory=dict)
+-
+-    def add_posting(self, word: str, posting: Posting, positions: Iterable[int]) -> None:
+-        """Append a posting of a word; postings of one word have to arrive by number."""
+-        self.postings.setdefault(word, []).append(posting)
+-        self.positions.setdefault(word, []).extend(positions)
++def numbers(store: Store, name: str, start: int = 0, stop: int | None = None) -> list[int]:
++    """Cells of a file, or of a part of a file, that holds numbers only."""
++    return cast("list[int]", store.read(name, start, stop))
+ 
+ 
+-def read_manifest(store: Store) -> Manifest:
+-    """Read the manifest; ``LookupError`` if the store holds no index."""
+-    if MANIFEST not in store.names():
+-        raise LookupError("there is no index in this store")
+-    cells = cast("list[int]", store.read(MANIFEST))
+-    if not cells or cells[0] != FORMAT:
+-        raise LookupError("the store holds no index of a known format")
+-    _, next_number, next_segment, count = cells[:HEADER_CELLS]
+-    segments = []
+-    for index in range(count):
+-        start = HEADER_CELLS + index * SEGMENT_CELLS
+-        segments.append(Segment(*cells[start : start + SEGMENT_CELLS]))
+-    return Manifest(next_number, next_segment, segments)
++def build_tree(items: Sequence[Cell]) -> list[Cell]:
++    """A static search tree: the sorted items, then every FAN-th of them, and so on."""
++    cells: list[Cell] = []
++    level = items
++    while level:
++        cells += level
++        level = level[::FAN] if len(level) > FAN else []
++    return cells
+ 
+ 
+-def write_manifest(store: Store, manifest: Manifest) -> None:
+-    """Replace the manifest in one step."""
+-    cells: list[Cell] = [FORMAT, manifest.next_number, manifest.next_segment, len(manifest.segments)]
+-    for segment in manifest.segments:
+-        cells += [
+-            segment.name,
+-            segment.first,
+-            segment.last,
+-            segment.documents,
+-            segment.dead,
+-            segment.words,
+-            segment.postings,
+-            segment.positions,
+-        ]
+-    store.replace(MANIFEST, cells)
++def search_tree[Key: (int, str)](store: Store, name: str, items: int, wanted: Key) -> int | None:
++    """The place of ``wanted`` among the items of a search tree, reading one node per level."""
++    levels = []
++    start, size = 0, items
++    while size:
++        levels.append((start, size))
++        start += size
++        size = (size + FAN - 1) // FAN if size > FAN else 0
++    place = 0
++    for start, size in reversed(levels):
++        low = place * FAN
++        node = cast("list[Key]", store.read(name, start + low, start + min(low + FAN, size)))
++        below = sum(cell <= wanted for cell in node)
++        if not below:
++            return None
++        place = low + below - 1
++    return place if levels and node[place % FAN] == wanted else None
+ 
+ 
+-def write_segment(store: Store, name: int, contents: SegmentContents) -> Segment:
+-    """Write the files of a new segment without dead documents and describe it."""
+-    words: list[Cell] = []
+-    postings: list[Cell] = []
+-    positions: list[Cell] = []
+-    for word in sorted(contents.postings):
+-        entries = contents.postings[word]
+-        words += [word, len(entries), len(postings) // POSTING_CELLS, len(positions)]
+-        for posting in entries:
+-            postings += posting
+-        positions += contents.positions[word]
+-
+-    documents: list[Cell] = []
+-    for row in contents.documents:
+-        documents += row
+-    forward: list[Cell] = []
+-    for number, different in contents.forward:
+-        forward += [number, len(different), *different]
+-
+-    segment = Segment(
+-        name=name,
+-        first=contents.documents[0].number,
+-        last=contents.documents[-1].number,
+-        documents=len(contents.documents),
+-        dead=0,
+-        words=len(contents.postings),
+-        postings=len(postings) // POSTING_CELLS,
+-        positions=len(positions),
+-    )
+-    files = {
+-        "documents": documents,
+-        "forward": forward,
+-        "words": words,
+-        "postings": postings,
+-        "positions": positions,
+-        "dead": [],
+-    }
+-    for part, cells in files.items():
+-        store.write(segment.file(part), cells)
+-    return segment
++def find_row[Key: (int, str)](store: Store, name: str, width: int, wanted: Key) -> int | None:
++    """Binary search in a file of rows that are sorted by their first cell, one cell per probe."""
++    low, high = 0, store.size(name) // width
++    while low < high:
++        middle = (low + high) // 2
++        cell = cast("Key", store.read(name, middle * width, middle * width + 1)[0])
++        if cell == wanted:
++            return middle
++        if cell < wanted:
++            low = middle + 1
++        else:
++            high = middle
++    return None
+ 
+ 
+-def remove_segment(store: Store, segment: Segment) -> None:
+-    """Remove the files of a segment."""
+-    for part in PARTS:
+-        store.remove(segment.file(part))
++def read_doc(store: Store, segment: int, ordinal: int) -> DocRow:
++    width = len(DocRow._fields)
++    return DocRow._make(store.read(file(segment, "docs"), ordinal * width, (ordinal + 1) * width))
+ 
+ 
+-def read_documents(store: Store, segment: Segment) -> list[DocumentRow]:
+-    """The document table of a segment."""
+-    cells = store.read(segment.file("documents"))
+-    numbers = cast("list[int]", cells[0::DOCUMENT_CELLS])
+-    keys = cast("list[str]", cells[1::DOCUMENT_CELLS])
+-    lengths = cast("list[int]", cells[2::DOCUMENT_CELLS])
+-    return [DocumentRow(*row) for row in zip(numbers, keys, lengths, strict=True)]
++def read_word(store: Store, segment: int, ordinal: int) -> WordRow:
++    width = len(WordRow._fields)
++    cells = store.read(file(segment, "words"), ordinal * width, (ordinal + 1) * width)
++    return WordRow._make(cells)
+ 
+ 
+-def read_forward(store: Store, segment: Segment) -> list[tuple[int, list[str]]]:
+-    """For each document of a segment, its number and its different words."""
+-    cells = store.read(segment.file("forward"))
+-    entries = []
+-    at = 0
+-    while at < len(cells):
+-        number, size = cast("list[int]", cells[at : at + 2])
+-        entries.append((number, cast("list[str]", cells[at + 2 : at + 2 + size])))
+-        at += 2 + size
+-    return entries
++def find_word(store: Store, segment: int, word: str) -> WordRow | None:
++    width = len(WordRow._fields)
++    place = find_row(store, file(segment, "words"), width, word)
++    if place is None:
++        return None
++    rest = store.read(file(segment, "words"), place * width + 1, (place + 1) * width)
++    return WordRow._make([word, *rest])
+ 
+ 
+-def read_dead(store: Store, segment: Segment) -> set[int]:
+-    """The numbers of the dead documents of a segment."""
+-    return set(cast("list[int]", store.read(segment.file("dead"))))
++def find_dead(store: Store, segment: int, word: str) -> DeadRow | None:
++    width = len(DeadRow._fields)
++    place = find_row(store, file(segment, "dead"), width, word)
++    if place is None:
++        return None
++    rest = store.read(file(segment, "dead"), place * width + 1, (place + 1) * width)
++    return DeadRow._make([word, *rest])
+ 
+ 
+-def write_dead(store: Store, segment: Segment, dead: set[int]) -> None:
+-    """Record which documents of a segment are dead."""
+-    store.replace(segment.file("dead"), sorted(dead))
++def patch_cells(row: DeadRow) -> int:
++    """The number of cells of the patch of a word."""
++    return row.dead + 2 * (row.counts + row.lengths)
+ 
+ 
+-def find_word(store: Store, segment: Segment, word: str) -> WordEntry | None:
+-    """The dictionary entry of a word, or ``None`` if no document of the segment contains it."""
+-    cells = store.read(segment.file("words"))
+-    try:
+-        start = cells[0::WORD_CELLS].index(word) * WORD_CELLS
+-    except ValueError:
+-        return None
+-    return WordEntry(*cast("list[int]", cells[start + 1 : start + WORD_CELLS]))
++def decode_patch(cells: list[int], row: DeadRow) -> Patch:
++    """The patch of a word from the cells that start with it."""
++    middle = row.dead + 2 * row.counts
++    end = middle + 2 * row.lengths
++    return Patch(
++        cells[: row.dead],
++        dict(zip(cells[row.dead : middle : 2], cells[row.dead + 1 : middle : 2], strict=True)),
++        dict(zip(cells[middle:end:2], cells[middle + 1 : end : 2], strict=True)),
++    )
+ 
+ 
+-def read_postings(store: Store, segment: Segment, entry: WordEntry) -> list[Posting]:
+-    """All postings of a word, those of dead documents included."""
+-    start = entry.first_posting * POSTING_CELLS
+-    stop = start + entry.postings * POSTING_CELLS
+-    cells = cast("list[int]", store.read(segment.file("postings"), start, stop))
+-    return [Posting(*cells[at : at + POSTING_CELLS]) for at in range(0, len(cells), POSTING_CELLS)]
+-
+-
+-def read_positions(store: Store, segment: Segment, entry: WordEntry, postings: list[Posting]) -> list[list[int]]:
+-    """For each of the postings of a word, the positions of the word in that document."""
+-    stop = entry.first_position + sum(posting.times for posting in postings)
+-    cells = cast("list[int]", store.read(segment.file("positions"), entry.first_position, stop))
+-    positions = []
+-    at = 0
+-    for posting in postings:
+-        positions.append(cells[at : at + posting.times])
+-        at += posting.times
+-    return positions
++def read_patch(store: Store, segment: int, row: DeadRow) -> Patch:
++    end = row.start + patch_cells(row)
++    return decode_patch(numbers(store, file(segment, "patches"), row.start, end), row)
+--- a/trawl/matching.py
++++ b/trawl/matching.py
+@@ -1,201 +1,293 @@
+-"""Evaluating queries: which documents match, with what score, and which of them come first.
+-
+-A query is evaluated segment by segment. In a segment, each node of the tree yields a mapping
+-from the number of a matching live document to its score, and the node above combines the
+-mappings of its children.
++"""Evaluating ``search`` and ``count``.
++
++All segments share one queue of ranges of numbers, ordered by the highest score that a
++document in the range can have (contract 4.3), then by the lowest number. A range knows for
++each word the group of its level that covers it, or that none does. Taking the best range and
++cutting it along the parts of its groups reads only what the contract allows: nothing is read
++for a range unless it is certain that its first number is promising.
+ """
+ 
+ from __future__ import annotations
+ 
+-from collections.abc import Sequence
+-from typing import Any
+-
+-from trawl import layout
+-from trawl.layout import Posting, Segment
+-from trawl.query import AllOf, AnyOf, BestOf, Boosted, Phrase, Query, Term, Unscored, Without
+-from trawl.results import Hit
+-from trawl.statistics import CorpusStatistics, contribution, corpus_statistics, document_frequency, weight
++from heapq import heappop, heappush, heappushpop
++from typing import NamedTuple
++
++from trawl import layout, statistics
++from trawl.layout import BLOCK, GROUP, PARTS, POSTING, Patch
++from trawl.plan import Plan, combine, leads, make_plan
++from trawl.query import Boosted, Query, Term, Unscored
++from trawl.results import Hit, SegmentInfo
++from trawl.statistics import Entry
+ from trawl.store import Store
+ 
+-Scores = dict[int, int]
++# A segment as the index knows it: (id, what ``Index.segments`` says about it).
++Segment = tuple[int, SegmentInfo]
++
++
++class Group(NamedTuple):
++    first: int
++    last: int
++    bound: int  # the ceiling
++    level: int
++    place: int  # among the groups of its level
++
++
++State = tuple[Group | None, ...]  # per word of the query
++# (-bound, first number, place of the segment, last number, level, state)
++Range = tuple[int, int, int, int, int, State]
++
++
++class Statistics(NamedTuple):
++    documents: int
++    total_length: int
++
++
++class Word:
++    """One word of a query in one segment. What is read is kept until the call returns."""
++
++    def __init__(self, store: Store, segment: int, entry: Entry, weight: int, stats: Statistics) -> None:
++        self.store = store
++        self.segment = segment
++        self.row = entry.row
++        self.weight = weight
++        self.stats = stats
++        self.patch = layout.read_patch(store, segment, entry.dead) if entry.dead else Patch([], {}, {})
++        self.dead = set(self.patch.dead)
++        self.counts = layout.group_counts(self.row.postings)
++        self.offsets = [sum(self.counts[:level]) for level in range(len(self.counts))]
++        self._parts: dict[tuple[int, int], list[Group]] = {}
++        self._postings: dict[int, dict[int, tuple[int, int, int]]] = {}
++
++    def score(self, count: int, length: int) -> int:
++        return statistics.contribution(self.weight, count, length, *self.stats)
++
++    def _group(self, first: int, last: int, count: int, length: int, level: int, place: int) -> Group | None:
++        number = self.offsets[level] + place
++        count = self.patch.counts.get(number, count)
++        if not count:
++            return None
++        bound = self.score(count, self.patch.lengths.get(number, length))
++        return Group(first, last, bound, level, place)
++
++    def top(self) -> Group | None:
++        row = self.row
++        return self._group(row.first, row.last, row.top_count, row.top_length, len(self.counts) - 1, 0)
++
++    def parts(self, group: Group) -> list[Group]:
++        """The parts of a group that have a ceiling."""
++        key = (group.level, group.place)
++        if key not in self._parts:
++            level = group.level - 1
++            first = group.place * PARTS
++            last = min(first + PARTS, self.counts[level])
++            start = self.row.blocks_start + self.offsets[level]
++            name = layout.file(self.segment, "blocks")
++            cells = layout.numbers(self.store, name, (start + first) * BLOCK, (start + last) * BLOCK)
++            found = []
++            for index in range(first, last):
++                at = (index - first) * BLOCK
++                low, high, count, length = cells[at : at + BLOCK]
++                part = self._group(low, high, count, length, level, index)
++                if part:
++                    found.append(part)
++            self._parts[key] = found
++        return self._parts[key]
++
++    def postings(self, index: int) -> dict[int, tuple[int, int, int]]:
++        """number -> (count, length, start of positions) for a group of level 0."""
++        if index not in self._postings:
++            start = self.row.postings_start + index * GROUP
++            end = self.row.postings_start + min((index + 1) * GROUP, self.row.postings)
++            name = layout.file(self.segment, "postings")
++            cells = layout.numbers(self.store, name, start * POSTING, end * POSTING)
++            rows = range(0, len(cells), POSTING)
++            self._postings[index] = {cells[i]: (cells[i + 1], cells[i + 2], cells[i + 3]) for i in rows}
++        return self._postings[index]
++
++
++class Matcher:
++    """One call of ``search`` (with ``k``) or ``count`` (without)."""
++
++    def __init__(
++        self,
++        store: Store,
++        segments: list[Segment],
++        total_length: int,
++        query: Query,
++        k: int | None = None,
++        after: tuple[int, int] | None = None,
++    ) -> None:
++        self.store = store
++        self.segments = segments
++        self.k = k
++        self.after = after
++        self.plan: Plan = make_plan(query)
++        self.queue: list[Range] = []
++        self.best: list[tuple[int, int]] = []  # heap of (score, -number), worst first
++        self.matches = 0
++        stats = Statistics(sum(info.documents - info.dead for _, info in segments), total_length)
++        entries = [
++            [statistics.look_up(store, segment, info, word) for segment, info in segments] for word in self.plan.words
++        ]
++        weights = [statistics.weight(stats.documents, statistics.document_frequency(each)) for each in entries]
++        self.words: list[list[Word | None]] = []  # per segment, per word
++        self.leads: list[set[int]] = []
++        for place, (segment, _) in enumerate(segments):
++            here = []
++            for each, word_weight in zip(entries, weights, strict=True):
++                entry = each[place]
++                here.append(Word(store, segment, entry, word_weight, stats) if entry else None)
++            self.words.append(here)
++            self.leads.append(leads(self.plan, [word.row.postings if word else 0 for word in here]))
++
++    def run(self) -> None:
++        for place, (_, info) in enumerate(self.segments):
++            tops = [word.top() if word else None for word in self.words[place]]
++            level = max((group.level for group in tops if group), default=0)
++            self._cut(place, info.first, info.last, level, [[group] if group else [] for group in tops])
++        while self.queue:
++            key, first, place, last, level, state = heappop(self.queue)
++            if self._too_late(-key, first):
++                break
++            if level:
++                groups = [
++                    [] if word is None or group is None else [group] if group.level < level else word.parts(group)
++                    for word, group in zip(self.words[place], state, strict=True)
++                ]
++                self._cut(place, first, last, level - 1, groups)
++            else:
++                self._evaluate(place, first, last, -key, state)
++
++    def _too_late(self, bound: int, number: int) -> bool:
++        """Whether a document with at most this score and at least this number cannot be a hit."""
++        if self.k is None or len(self.best) < self.k:
++            return False
++        score, negated = self.best[0]
++        return bound < score or (bound == score and number > -negated)
++
++    def _cut(self, place: int, first: int, last: int, level: int, groups: list[list[Group]]) -> None:
++        """Queue the ranges of ``first`` to ``last`` in which every word has one group or none."""
++        events: list[tuple[int, int, int, Group | None]] = []
++        for word, its_groups in enumerate(groups):
++            for group in its_groups:
++                if group.first <= last and group.last >= first:
++                    events.append((max(group.first, first), 1, word, group))
++                    events.append((min(group.last, last) + 1, 0, word, None))
++        events.sort(key=lambda event: event[:3])  # at the same number, ends come before starts
++        state: list[Group | None] = [None] * len(groups)
++
++        def term(word: int) -> int | None:
++            group = state[word]
++            return None if group is None else group.bound
++
++        def phrase(words: tuple[int, ...]) -> int | None:
++            total = 0
++            for word in words:
++                group = state[word]
++                if group is None:
++                    return None
++                total += group.bound
++            return total
++
++        for at, (start, _, word, change) in enumerate(events):
++            state[word] = change
++            if at + 1 == len(events) or events[at + 1][0] == start:
++                continue
++            bound = combine(self.plan, term, phrase, exact=False)
++            if bound is not None and not self._too_late(bound, start):
++                heappush(self.queue, (-bound, start, place, events[at + 1][0] - 1, level, tuple(state)))
++
++    def _evaluate(self, place: int, first: int, last: int, bound: int, state: State) -> None:
++        """Score the documents of a range that contain a lead."""
++        words = self.words[place]
++        candidates: set[int] = set()
++        for lead in self.leads[place]:
++            word, group = words[lead], state[lead]
++            if word and group:
++                candidates.update(n for n in word.postings(group.place) if first <= n <= last and n not in word.dead)
++        postings: list[dict[int, tuple[int, int, int]]] = []  # per word, of its group in this range
++        for number in sorted(candidates):
++            if self._too_late(bound, number):
++                break
++            if not postings:
++                postings = [w.postings(g.place) if w and g else {} for w, g in zip(words, state, strict=True)]
++            score = self._score(words, postings, number)
++            if score is not None:
++                self._collect(score, number)
++
++    def _score(
++        self, words: list[Word | None], postings: list[dict[int, tuple[int, int, int]]], number: int
++    ) -> int | None:
++        positions: dict[int, list[int]] = {}
++
++        def term(i: int) -> int | None:
++            word, found = words[i], postings[i].get(number)
++            return None if word is None or found is None else word.score(found[0], found[1])
++
++        def phrase(parts: tuple[int, ...]) -> int | None:
++            found: list[tuple[Word, tuple[int, int, int]]] = []
++            for i in parts:
++                word, posting = words[i], postings[i].get(number)
++                if word is None or posting is None:
++                    return None
++                found.append((word, posting))
++            count = found[0][1][0]
++            if len(parts) > 1:
++                starts: set[int] | None = None
++                for offset, (i, (word, (times, _, where))) in enumerate(zip(parts, found, strict=True)):
++                    if i not in positions:
++                        name = layout.file(word.segment, "positions")
++                        positions[i] = layout.numbers(self.store, name, where, where + times)
++                    moved = {position - offset for position in positions[i]}
++                    starts = moved if starts is None else starts & moved
++                count = len(starts or ())
++            return sum(word.score(count, length) for word, (_, length, _) in found) if count else None
++
++        return combine(self.plan, term, phrase, exact=True)
++
++    def _collect(self, score: int, number: int) -> None:
++        self.matches += 1
++        if self.k is None:
++            return
++        if self.after is not None and (-score, number) <= (-self.after[0], self.after[1]):
++            return
++        if len(self.best) < self.k:
++            heappush(self.best, (score, -number))
++        else:
++            heappushpop(self.best, (score, -number))
++
++
++def _key(store: Store, segments: list[Segment], number: int) -> str:
++    segment = next(segment for segment, info in segments if info.first <= number <= info.last)
++    width = len(layout.DocRow._fields)
++    name = layout.file(segment, "docs")
++    place = layout.find_row(store, name, width, number)
++    assert place is not None
++    at = place * width + layout.DocRow._fields.index("key")
++    return str(store.read(name, at, at + 1)[0])
+ 
+ 
+ def search(
+-    store: Store, segments: list[Segment], query: Query, k: int, after: Sequence[Any] | None = None
++    store: Store,
++    segments: list[Segment],
++    total_length: int,
++    query: Query,
++    k: int,
++    after: tuple[int, int] | None,
+ ) -> list[Hit]:
+-    """The first ``k`` matching documents that are ranked after ``after``."""
+-    if k < 1:
+-        raise ValueError("k must be at least 1")
+-    ranked = sorted((-score, number) for number, score in match(store, segments, query).items())
+-    if after is not None:
+-        score, number = after[0], after[1]
+-        ranked = [place for place in ranked if place > (-score, number)]
+-    best = ranked[:k]
+-    keys = _keys(store, segments, {number for _, number in best})
+-    return [Hit(-negated, number, keys[number]) for negated, number in best]
+-
+-
+-def count(store: Store, segments: list[Segment], query: Query) -> int:
+-    """The number of matching documents."""
+-    return len(match(store, segments, query))
+-
+-
+-def match(store: Store, segments: list[Segment], query: Query) -> Scores:
+-    """Every live document that matches the query, with its score."""
+-    if not isinstance(query, Query):
+-        raise TypeError(f"not a query: {query!r}")
+-    statistics = corpus_statistics(store, segments)
+-    weights = {
+-        word: weight(statistics, document_frequency(store, segments, word)) for word in sorted(query_words(query))
+-    }
+-    matches: Scores = {}
+-    for segment in segments:
+-        matches.update(_SegmentEvaluation(store, segment, statistics, weights).scores(query))
+-    return matches
+-
+-
+-def query_words(query: Query) -> set[str]:
+-    """All words of a query."""
+-    words: set[str] = set()
+-    seen: set[int] = set()
+-    waiting = [query]
+-    while waiting:
+-        node = waiting.pop()
+-        if id(node) in seen:
+-            continue
+-        seen.add(id(node))
+-        if isinstance(node, Term):
+-            words.add(node.word)
+-        elif isinstance(node, Phrase):
+-            words.update(node.words)
+-        else:
+-            waiting.extend(_children(node))
+-    return words
+-
+-
+-def _children(query: Query) -> tuple[Query, ...]:
+-    """The queries directly below a node."""
+-    if isinstance(query, AllOf | AnyOf | BestOf):
+-        return query.queries
+-    if isinstance(query, Without):
+-        return (query.query, query.excluded)
+-    if isinstance(query, Unscored | Boosted):
+-        return (query.query,)
+-    return ()
+-
+-
+-def _keys(store: Store, segments: list[Segment], numbers: set[int]) -> dict[int, str]:
+-    """The keys of the documents with the given numbers."""
+-    keys: dict[int, str] = {}
+-    for segment in segments:
+-        if any(segment.first <= number <= segment.last for number in numbers):
+-            keys.update((row.number, row.key) for row in layout.read_documents(store, segment) if row.number in numbers)
+-    return keys
+-
+-
+-class _SegmentEvaluation:
+-    """The evaluation of one query in one segment."""
+-
+-    def __init__(self, store: Store, segment: Segment, statistics: CorpusStatistics, weights: dict[str, int]) -> None:
+-        self._store = store
+-        self._segment = segment
+-        self._statistics = statistics
+-        self._weights = weights
+-        # By identity: a query object that occurs several times is evaluated once. A mapping in
+-        # here is shared, so it is never changed after it has been made.
+-        self._done: dict[int, Scores] = {}
+-
+-    def scores(self, query: Query) -> Scores:
+-        """The matching documents of this segment with their scores."""
+-        found = self._done.get(id(query))
+-        if found is None:
+-            found = self._done[id(query)] = self._evaluate(query)
+-        return found
+-
+-    def _evaluate(self, query: Query) -> Scores:
+-        if isinstance(query, Term):
+-            return self._term(query.word)
+-        if isinstance(query, Phrase):
+-            return self._phrase(query.words)
+-        if isinstance(query, AllOf):
+-            return self._all_of([self.scores(child) for child in query.queries])
+-        if isinstance(query, AnyOf):
+-            return self._any_of([self.scores(child) for child in query.queries], query.at_least)
+-        if isinstance(query, BestOf):
+-            return self._best_of([self.scores(child) for child in query.queries])
+-        if isinstance(query, Without):
+-            excluded = self.scores(query.excluded)
+-            return {number: score for number, score in self.scores(query.query).items() if number not in excluded}
+-        if isinstance(query, Unscored):
+-            return dict.fromkeys(self.scores(query.query), 0)
+-        if isinstance(query, Boosted):
+-            return {number: query.factor * score for number, score in self.scores(query.query).items()}
+-        raise TypeError(f"unknown kind of query: {query!r}")
+-
+-    def _score(self, word: str, times: int, length: int) -> int:
+-        return contribution(self._statistics, self._weights[word], times, length)
+-
+-    def _term(self, word: str) -> Scores:
+-        entry = layout.find_word(self._store, self._segment, word)
+-        if entry is None:
+-            return {}
+-        dead = layout.read_dead(self._store, self._segment)
+-        return {
+-            posting.number: self._score(word, posting.times, posting.length)
+-            for posting in layout.read_postings(self._store, self._segment, entry)
+-            if posting.number not in dead
+-        }
+-
+-    def _occurrences(self, word: str) -> dict[int, tuple[Posting, set[int]]]:
+-        """For each live document with the word: its posting and the positions of the word."""
+-        entry = layout.find_word(self._store, self._segment, word)
+-        if entry is None:
+-            return {}
+-        dead = layout.read_dead(self._store, self._segment)
+-        postings = layout.read_postings(self._store, self._segment, entry)
+-        positions = layout.read_positions(self._store, self._segment, entry, postings)
+-        return {
+-            posting.number: (posting, set(places))
+-            for posting, places in zip(postings, positions, strict=True)
+-            if posting.number not in dead
+-        }
+-
+-    def _phrase(self, words: tuple[str, ...]) -> Scores:
+-        occurrences = {word: self._occurrences(word) for word in dict.fromkeys(words)}
+-        first = occurrences[words[0]]
+-        scores: Scores = {}
+-        for number, (posting, starts) in first.items():
+-            if not all(number in found for found in occurrences.values()):
+-                continue
+-            places = [occurrences[word][number][1] for word in words]
+-            times = sum(all(start + offset in held for offset, held in enumerate(places)) for start in starts)
+-            if times:
+-                scores[number] = sum(self._score(word, times, posting.length) for word in words)
+-        return scores
+-
+-    @staticmethod
+-    def _all_of(children: list[Scores]) -> Scores:
+-        first, rest = children[0], children[1:]
+-        return {
+-            number: score + sum(child[number] for child in rest)
+-            for number, score in first.items()
+-            if all(number in child for child in rest)
+-        }
+-
+-    @staticmethod
+-    def _any_of(children: list[Scores], at_least: int) -> Scores:
+-        totals: Scores = {}
+-        matched: dict[int, int] = {}
+-        for child in children:
+-            for number, score in child.items():
+-                totals[number] = totals.get(number, 0) + score
+-                matched[number] = matched.get(number, 0) + 1
+-        return {number: score for number, score in totals.items() if matched[number] >= at_least}
+-
+-    @staticmethod
+-    def _best_of(children: list[Scores]) -> Scores:
+-        best: Scores = {}
+-        for child in children:
+-            for number, score in child.items():
+-                best[number] = max(score, best.get(number, 0))
+-        return best
++    matcher = Matcher(store, segments, total_length, query, k, after)
++    matcher.run()
++    ranked = sorted((-score, -negated) for score, negated in matcher.best)
++    return [Hit(-score, number, _key(store, segments, number)) for score, number in ranked]
++
++
++def count(store: Store, segments: list[Segment], total_length: int, query: Query) -> int:
++    inner = query
++    while isinstance(inner, Unscored | Boosted):
++        inner = inner.query
++    if isinstance(inner, Term):
++        entries = [statistics.look_up(store, segment, info, inner.word) for segment, info in segments]
++        return statistics.document_frequency(entries)
++    matcher = Matcher(store, segments, total_length, query)
++    matcher.run()
++    return matcher.matches
+--- a/trawl/merging.py
++++ b/trawl/merging.py
+@@ -1,70 +1,39 @@
+-"""Merging neighbouring segments into one that holds only their live documents."""
++"""Putting the live documents of some segments into one."""
+ 
+ from __future__ import annotations
+ 
+-from typing import NamedTuple
+-
+ from trawl import layout
+-from trawl.layout import Manifest, Segment, SegmentContents
++from trawl.layout import DocRow, WordRow
+ from trawl.store import Store
++from trawl.writer import Document
+ 
+ 
+-class _Source(NamedTuple):
+-    """A segment that is being merged."""
+-
+-    segment: Segment
+-    dead: set[int]
+-    words: set[str]  # the words of its live documents
+-
+-
+-def merge(store: Store, manifest: Manifest, start: int, stop: int | None) -> None:
+-    """Replace ``manifest.segments[start:stop]`` by one segment, or by none if nothing in it is live.
+-
+-    The files of the old segments are removed after the manifest has been written.
+-    """
+-    chosen = range(len(manifest.segments))[start:stop]
+-    if not chosen:
+-        return
+-    old = manifest.segments[chosen.start : chosen.stop]
+-    merged = combine(store, manifest, old)
+-    manifest.segments[chosen.start : chosen.stop] = [] if merged is None else [merged]
+-    layout.write_manifest(store, manifest)
+-    for segment in old:
+-        layout.remove_segment(store, segment)
+-
+-
+-def combine(store: Store, manifest: Manifest, segments: list[Segment]) -> Segment | None:
+-    """Write a segment with the live documents of the segments; ``None`` if there are none."""
+-    contents = SegmentContents()
+-    sources = [_collect(store, segment, contents) for segment in segments]
+-    if not contents.documents:
+-        return None
+-    # The sources are neighbours in order, so the postings of a word stay sorted by number.
+-    for word in sorted(set().union(*(source.words for source in sources))):
+-        for source in sources:
+-            if word in source.words:
+-                _copy_word(store, source, word, contents)
+-    return layout.write_segment(store, manifest.take_segment_name(), contents)
+-
+-
+-def _collect(store: Store, segment: Segment, contents: SegmentContents) -> _Source:
+-    """Take over the live documents of a segment and note which words they have."""
+-    dead = layout.read_dead(store, segment)
+-    contents.documents += [row for row in layout.read_documents(store, segment) if row.number not in dead]
+-    vocabulary: set[str] = set()
+-    for number, words in layout.read_forward(store, segment):
+-        if number not in dead:
+-            contents.forward.append((number, words))
+-            vocabulary.update(words)
+-    return _Source(segment, dead, vocabulary)
+-
+-
+-def _copy_word(store: Store, source: _Source, word: str, contents: SegmentContents) -> None:
+-    """Carry the live postings of one word over from a source segment."""
+-    entry = layout.find_word(store, source.segment, word)
+-    assert entry is not None, f"{word!r} is in a document but not in the dictionary"
+-    postings = layout.read_postings(store, source.segment, entry)
+-    positions = layout.read_positions(store, source.segment, entry, postings)
+-    for posting, places in zip(postings, positions, strict=True):
+-        if posting.number not in source.dead:
+-            contents.add_posting(word, posting, places)
++def read_live(
++    store: Store, segments: list[tuple[int, int]]
++) -> tuple[list[Document], dict[str, list[tuple[int, list[int]]]]]:
++    """The live documents and postings of segments given as (id, number of dead documents)."""
++    docs: list[Document] = []
++    postings: dict[str, list[tuple[int, list[int]]]] = {}
++    for segment, dead in segments:
++        gone = set(store.read(layout.file(segment, "gone"), 0, dead)) if dead else set()
++        table = store.read(layout.file(segment, "docs"))
++        ordinals = {}  # number -> ordinal among the live documents
++        for ordinal, start in enumerate(range(0, len(table), len(DocRow._fields))):
++            if ordinal not in gone:
++                row = DocRow._make(table[start : start + len(DocRow._fields)])
++                ordinals[row.number] = len(docs)
++                docs.append(Document(row.number, row.key, row.length))
++        words = store.read(layout.file(segment, "words"))
++        rows = layout.numbers(store, layout.file(segment, "postings"))
++        positions = layout.numbers(store, layout.file(segment, "positions"))
++        for start in range(0, len(words), len(WordRow._fields)):
++            word = WordRow._make(words[start : start + len(WordRow._fields)])
++            first = word.postings_start * layout.POSTING
++            entries = []
++            for at in range(first, first + word.postings * layout.POSTING, layout.POSTING):
++                number, count, _, where = rows[at : at + layout.POSTING]
++                if number in ordinals:
++                    entries.append((ordinals[number], positions[where : where + count]))
++            if entries:
++                postings.setdefault(word.word, []).extend(entries)
++    return docs, postings
+--- /dev/null
++++ b/trawl/plan.py
+@@ -0,0 +1,127 @@
++"""A query as a list of nodes in which every node comes after its parts.
++
++A query object that occurs several times is one node, so that the work does not grow
++exponentially with the depth, and nothing here recurses.
++"""
++
++from __future__ import annotations
++
++from collections.abc import Callable
++from typing import NamedTuple
++
++from trawl.query import AllOf, AnyOf, BestOf, Boosted, Phrase, Query, Term, Unscored, Without
++
++
++class Node(NamedTuple):
++    kind: type[Query]
++    parts: tuple[int, ...]  # word ids for Term and Phrase, node ids otherwise
++    argument: int  # ``at_least`` or ``factor``
++
++
++class Plan(NamedTuple):
++    words: list[str]  # every word of the query once
++    nodes: list[Node]  # the last one is the whole query
++
++
++def _children(query: Query) -> tuple[Query, ...]:
++    if isinstance(query, AllOf | AnyOf | BestOf):
++        return query.queries
++    if isinstance(query, Without):
++        return (query.query, query.excluded)
++    if isinstance(query, Unscored | Boosted):
++        return (query.query,)
++    return ()
++
++
++def make_plan(query: Query) -> Plan:
++    if not isinstance(query, Query):
++        raise TypeError(f"not a query: {query!r}")
++    words: dict[str, int] = {}
++    nodes: list[Node] = []
++    done: dict[int, int] = {}  # id of a query object -> node id
++    stack = [query]
++    while stack:
++        current = stack[-1]
++        if id(current) in done:
++            stack.pop()
++            continue
++        children = _children(current)
++        waiting = [child for child in children if id(child) not in done]
++        if waiting:
++            stack.extend(reversed(waiting))
++            continue
++        stack.pop()
++        argument = 0
++        if isinstance(current, Term):
++            kind: type[Query] = Term
++            parts: tuple[int, ...] = (words.setdefault(current.word, len(words)),)
++        elif isinstance(current, Phrase):
++            kind = Phrase
++            parts = tuple(words.setdefault(word, len(words)) for word in current.words)
++        else:
++            parts = tuple(done[id(child)] for child in children)
++            if isinstance(current, AnyOf):
++                kind, argument = AnyOf, current.at_least
++            elif isinstance(current, Boosted):
++                kind, argument = Boosted, current.factor
++            else:
++                kind = next(base for base in (AllOf, BestOf, Without, Unscored) if isinstance(current, base))
++        done[id(current)] = len(nodes)
++        nodes.append(Node(kind, parts, argument))
++    return Plan(list(words), nodes)
++
++
++def combine(
++    plan: Plan,
++    term: Callable[[int], int | None],
++    phrase: Callable[[tuple[int, ...]], int | None],
++    exact: bool,
++) -> int | None:
++    """The score of one document (``exact``), or the bound for a range of numbers; None: no match."""
++    values: list[int | None] = []
++    for kind, parts, argument in plan.nodes:
++        value: int | None = None
++        if kind is Term:
++            value = term(parts[0])
++        elif kind is Phrase:
++            value = phrase(parts)
++        elif kind is Without:
++            if not exact or values[parts[1]] is None:
++                value = values[parts[0]]
++        elif kind is Unscored:
++            value = None if values[parts[0]] is None else 0
++        else:
++            found = [v for part in parts if (v := values[part]) is not None]
++            if kind is AllOf:
++                value = sum(found) if len(found) == len(parts) else None
++            elif kind is AnyOf:
++                value = sum(found) if len(found) >= argument else None
++            elif kind is BestOf:
++                value = max(found, default=None)
++            elif found:
++                value = argument * found[0]
++        values.append(value)
++    return values[-1]
++
++
++def leads(plan: Plan, sizes: list[int]) -> set[int]:
++    """The lead words of the query in a segment where the words have ``sizes`` postings (contract 4.5)."""
++    found: list[tuple[int, int]] = []  # (size, bit set of lead words) per node
++    for kind, parts, argument in plan.nodes:
++        if kind is Term:
++            result = (sizes[parts[0]], 1 << parts[0])
++        elif kind is Phrase:
++            best = min(parts, key=sizes.__getitem__)
++            result = (sizes[best], 1 << best)
++        elif kind is AllOf:
++            result = min((found[part] for part in parts), key=lambda pair: pair[0])
++        elif kind is AnyOf or kind is BestOf:
++            ordered = sorted((found[part] for part in parts), key=lambda pair: pair[0])
++            size, mask = 0, 0
++            for part_size, part_mask in ordered[: len(parts) - max(argument, 1) + 1]:
++                size, mask = size + part_size, mask | part_mask
++            result = (size, mask)
++        else:
++            result = found[parts[0]]
++        found.append(result)
++    return {word for word in range(len(plan.words)) if found[-1][1] >> word & 1}
+--- a/trawl/statistics.py
++++ b/trawl/statistics.py
+@@ -1,4 +1,4 @@
+-"""The numbers that scores are made of: N, L, df, the weight of a word and its contribution."""
++"""The numbers that scores are made of (contract 3.1)."""
+ 
+ from __future__ import annotations
+ 
+@@ -6,48 +6,33 @@
+ from typing import NamedTuple
+ 
+ from trawl import layout
+-from trawl.layout import Segment
++from trawl.layout import DeadRow, WordRow
++from trawl.results import SegmentInfo
+ from trawl.store import Store
+ 
+ 
+-class CorpusStatistics(NamedTuple):
+-    """How many live documents there are and how long they are together."""
++class Entry(NamedTuple):
++    """What the dictionaries of one segment say about a word."""
+ 
+-    documents: int  # N
+-    length: int  # L
++    row: WordRow
++    dead: DeadRow | None
+ 
+ 
+-def corpus_statistics(store: Store, segments: list[Segment]) -> CorpusStatistics:
+-    """N and L of the live documents of the segments."""
+-    documents = 0
+-    length = 0
+-    for segment in segments:
+-        dead = layout.read_dead(store, segment)
+-        for row in layout.read_documents(store, segment):
+-            if row.number not in dead:
+-                documents += 1
+-                length += row.length
+-    return CorpusStatistics(documents, length)
++def look_up(store: Store, segment: int, info: SegmentInfo, word: str) -> Entry | None:
++    row = layout.find_word(store, segment, word)
++    if row is None:
++        return None
++    return Entry(row, layout.find_dead(store, segment, word) if info.dead else None)
+ 
+ 
+-def document_frequency(store: Store, segments: list[Segment], word: str) -> int:
+-    """df: the number of live documents that contain the word."""
+-    frequency = 0
+-    for segment in segments:
+-        entry = layout.find_word(store, segment, word)
+-        if entry is None:
+-            continue
+-        dead = layout.read_dead(store, segment)
+-        frequency += sum(posting.number not in dead for posting in layout.read_postings(store, segment, entry))
+-    return frequency
++def document_frequency(entries: list[Entry | None]) -> int:
++    """The number of live documents with a word, from its entries in all segments."""
++    return sum(entry.row.postings - (entry.dead.dead if entry.dead else 0) for entry in entries if entry)
+ 
+ 
+-def weight(statistics: CorpusStatistics, frequency: int) -> int:
+-    """W: the weight of a word that ``frequency`` live documents contain (contract 3.1)."""
+-    return math.floor(1000 * math.log(1 + (statistics.documents - frequency + 0.5) / (frequency + 0.5)))
++def weight(documents: int, frequency: int) -> int:
++    return math.floor(1000 * math.log(1 + (documents - frequency + 0.5) / (frequency + 0.5)))
+ 
+ 
+-def contribution(statistics: CorpusStatistics, word_weight: int, count: int, length: int) -> int:
+-    """S: what a word that occurs ``count`` times adds to a document of ``length`` words."""
+-    documents, total = statistics
+-    return word_weight * count * 22 * total // ((10 * count + 3) * total + 9 * length * documents)
++def contribution(word_weight: int, count: int, length: int, documents: int, total_length: int) -> int:
++    return word_weight * count * 22 * total_length // ((10 * count + 3) * total_length + 9 * length * documents)
+--- a/trawl/writer.py
++++ b/trawl/writer.py
+@@ -1,55 +1,176 @@
+-"""Committing: marking deleted documents as dead and building a segment from the new ones."""
++"""Writing segments, and marking documents of a segment as dead."""
+ 
+ from __future__ import annotations
+ 
++from bisect import bisect_left
++from collections.abc import Iterable, Mapping
+ from typing import NamedTuple
+ 
+ from trawl import layout
+-from trawl.layout import DocumentRow, Manifest, Posting, Segment, SegmentContents
+-from trawl.store import Store
++from trawl.layout import BLOCK, GROUP, PARTS, DeadRow, Patch, WordRow
++from trawl.store import Cell, Store
+ 
+ 
+-class PendingDocument(NamedTuple):
+-    """A document that was added and waits for the next commit."""
+-
++class Document(NamedTuple):
+     number: int
+     key: str
+-    words: list[str]
++    length: int
+ 
+ 
+-def commit(store: Store, manifest: Manifest, pending: list[PendingDocument], touched: set[str]) -> None:
+-    """Apply the changes that wait and write the manifest.
+-
+-    ``pending`` are the new documents by number; ``touched`` are all keys that were added or
+-    deleted since the last commit, whose older documents die now.
+-    """
+-    for segment in manifest.segments:
+-        bury(store, segment, touched)
+-    if pending:
+-        contents = build_contents(pending)
+-        manifest.segments.append(layout.write_segment(store, manifest.take_segment_name(), contents))
+-    layout.write_manifest(store, manifest)
++# For each word, in the order of the documents: (ordinal of the document, positions).
++Postings = Mapping[str, list[tuple[int, list[int]]]]
+ 
+ 
+-def bury(store: Store, segment: Segment, keys: set[str]) -> None:
+-    """Mark the live documents of a segment that have one of the keys as dead."""
+-    dead = layout.read_dead(store, segment)
+-    found = {row.number for row in layout.read_documents(store, segment) if row.key in keys and row.number not in dead}
+-    if found:
+-        layout.write_dead(store, segment, dead | found)
+-        segment.dead += len(found)
++def _ceiling(members: list[tuple[int, int]]) -> tuple[int, int]:
++    """Highest count and lowest length of (count, length) pairs; (0, 0) if there are none."""
++    if not members:
++        return 0, 0
++    return max(count for count, _ in members), min(length for _, length in members)
+ 
+ 
+-def build_contents(documents: list[PendingDocument]) -> SegmentContents:
+-    """Invert new documents, given by number, into the contents of a segment."""
+-    contents = SegmentContents()
+-    for document in documents:
+-        positions: dict[str, list[int]] = {}
+-        for position, word in enumerate(document.words):
+-            positions.setdefault(word, []).append(position)
+-        length = len(document.words)
+-        contents.documents.append(DocumentRow(document.number, document.key, length))
+-        contents.forward.append((document.number, sorted(positions)))
+-        for word, places in positions.items():
+-            contents.add_posting(word, Posting(document.number, len(places), length), places)
+-    return contents
++def write_segment(store: Store, segment: int, docs: list[Document], postings: Postings) -> None:
++    """Write the files of a new segment. ``docs`` are in the order of their numbers."""
++    words: list[Cell] = []
++    blocks: list[Cell] = []
++    rows: list[Cell] = []
++    positions: list[int] = []
++    forward: list[list[int]] = [[] for _ in docs]
++    for ordinal, word in enumerate(sorted(postings)):
++        entries = postings[word]
++        postings_start = len(rows) // layout.POSTING
++        blocks_start = len(blocks) // BLOCK
++        level: list[tuple[int, int, int, int]] = []  # (first, last, count, length) per group
++        for start in range(0, len(entries), GROUP):
++            group = entries[start : start + GROUP]
++            count, length = _ceiling([(len(where), docs[doc].length) for doc, where in group])
++            level.append((docs[group[0][0]].number, docs[group[-1][0]].number, count, length))
++        while len(level) > 1:
++            for block in level:
++                blocks += block
++            above = []
++            for start in range(0, len(level), PARTS):
++                parts = level[start : start + PARTS]
++                count, length = _ceiling([(part[2], part[3]) for part in parts])
++                above.append((parts[0][0], parts[-1][1], count, length))
++            level = above
++        words += WordRow(word, postings_start, len(entries), blocks_start, *level[0])
++        for doc, where in entries:
++            rows += (docs[doc].number, len(where), docs[doc].length, len(positions))
++            positions += where
++            forward[doc].append(ordinal)
++    table: list[Cell] = []
++    flat: list[int] = []
++    for document, its_words in zip(docs, forward, strict=True):
++        table += layout.DocRow(document.number, document.length, document.key, len(flat), len(its_words))
++        flat += its_words
++    by_key = sorted(range(len(docs)), key=lambda ordinal: docs[ordinal].key)
++    keys: list[Cell] = [*layout.build_tree([docs[ordinal].key for ordinal in by_key]), *by_key]
++    contents: tuple[Iterable[Cell], ...] = (table, keys, words, blocks, rows, positions, flat)
++    for part, cells in zip(layout.FIXED_FILES, contents, strict=True):
++        store.write(layout.file(segment, part), cells)
++
++
++def kill(store: Store, segment: int, dead: int, ordinals: list[int]) -> int:
++    """Mark documents as dead, of which the segment has had ``dead`` before. Returns their total length."""
++    patches = _read_patches(store, segment) if dead else {}
++    total = 0
++    dying: dict[int, list[int]] = {}  # word ordinal -> numbers of the documents that die
++    for ordinal in ordinals:
++        doc = layout.read_doc(store, segment, ordinal)
++        total += doc.length
++        if doc.words:
++            name = layout.file(segment, "forward")
++            for word in layout.numbers(store, name, doc.forward_start, doc.forward_start + doc.words):
++                dying.setdefault(word, []).append(doc.number)
++    for word, numbers in sorted(dying.items()):
++        row = layout.read_word(store, segment, word)
++        patch = patches.setdefault(row.word, Patch([], {}, {}))
++        patch.dead.extend(numbers)
++        patch.dead.sort()
++        _lower_ceilings(store, segment, row, patch, numbers)
++    gone = layout.numbers(store, layout.file(segment, "gone"), 0, dead) if dead else []
++    store.replace(layout.file(segment, "gone"), layout.build_tree(sorted([*gone, *ordinals])))
++    _write_patches(store, segment, patches)
++    return total
++
++
++def _read_patches(store: Store, segment: int) -> dict[str, Patch]:
++    cells = store.read(layout.file(segment, "dead"))
++    data = layout.numbers(store, layout.file(segment, "patches"))
++    width = len(DeadRow._fields)
++    result = {}
++    for start in range(0, len(cells), width):
++        row = DeadRow._make(cells[start : start + width])
++        result[row.word] = layout.decode_patch(data[row.start : row.start + layout.patch_cells(row)], row)
++    return result
++
++
++def _write_patches(store: Store, segment: int, patches: dict[str, Patch]) -> None:
++    rows: list[Cell] = []
++    data: list[int] = []
++    for word in sorted(patches):
++        dead, counts, lengths = patches[word]
++        rows += DeadRow(word, len(dead), len(counts), len(lengths), len(data))
++        data += dead
++        for pairs in (counts, lengths):
++            for group, value in sorted(pairs.items()):
++                data += (group, value)
++    store.replace(layout.file(segment, "dead"), rows)
++    store.replace(layout.file(segment, "patches"), data)
++
++
++def _lower_ceilings(store: Store, segment: int, row: WordRow, patch: Patch, numbers: list[int]) -> None:
++    """Recompute the ceilings of the groups that contain the documents which die now.
++
++    Only the groups on the way from the top to these documents, and their parts, are read.
++    """
++    counts = layout.group_counts(row.postings)
++    offsets = [sum(counts[:level]) for level in range(len(counts))]
++    top = len(counts) - 1
++    parts: dict[tuple[int, int], list[list[int]]] = {}  # (level, index) -> rows of its parts
++    touched: list[set[int]] = [set() for _ in counts]
++    base = {offsets[top]: (row.top_count, row.top_length)}
++    touched[top].add(0)
++    for level in range(top, 0, -1):
++        for index in sorted(touched[level]):
++            first = index * PARTS
++            last = min(first + PARTS, counts[level - 1])
++            start = row.blocks_start + offsets[level - 1]
++            name = layout.file(segment, "blocks")
++            cells = layout.numbers(store, name, (start + first) * BLOCK, (start + last) * BLOCK)
++            rows = [cells[i : i + BLOCK] for i in range(0, len(cells), BLOCK)]
++            parts[level, index] = rows
++            ends = [block[1] for block in rows]
++            for number in numbers:
++                if rows[0][0] <= number <= ends[-1]:
++                    child = first + bisect_left(ends, number)
++                    touched[level - 1].add(child)
++            for child, block in enumerate(rows, first):
++                base[offsets[level - 1] + child] = (block[2], block[3])
++
++    def set_ceiling(group: int, ceiling: tuple[int, int]) -> None:
++        for patched, value, original in zip((patch.counts, patch.lengths), ceiling, base[group], strict=True):
++            if value != original and ceiling[0]:
++                patched[group] = value
++            else:
++                patched.pop(group, None)
++        if not ceiling[0]:
++            patch.counts[group] = 0
++
++    gone = set(patch.dead)
++    for index in touched[0]:
++        start = row.postings_start + index * GROUP
++        end = row.postings_start + min((index + 1) * GROUP, row.postings)
++        name = layout.file(segment, "postings")
++        cells = layout.numbers(store, name, start * layout.POSTING, end * layout.POSTING)
++        live = [(cells[i + 1], cells[i + 2]) for i in range(0, len(cells), layout.POSTING) if cells[i] not in gone]
++        set_ceiling(offsets[0] + index, _ceiling(live))
++    for level in range(1, top + 1):
++        for index in touched[level]:
++            members = []
++            for child, block in enumerate(parts[level, index], index * PARTS):
++                group = offsets[level - 1] + child
++                count = patch.counts.get(group, block[2])
++                if count:
++                    members.append((count, patch.lengths.get(group, block[3])))
++            set_ceiling(offsets[level] + index, _ceiling(members))
+--- a/README.md
++++ b/README.md
+@@ -54,20 +54,29 @@
+ 
+ ## File layout
+ 
+-The file `manifest` holds the format number, the number of the next document, the number of the
+-next segment and, for each segment, its name, its lowest and highest document number and the
+-sizes of its parts. Each segment `sN` has these files:
++The file `manifest` holds the number of the next document, the number of the next segment, the
++total length of the live documents and, for each segment, its number, its lowest and highest
++document number, how many documents it has and how many of them are dead. Segment `N` has
++these files:
+ 
+ | file | content |
+ |---|---|
+-| `sN.documents` | number, key and length of each document |
+-| `sN.forward` | number and different words of each document |
+-| `sN.words` | the dictionary: word, number of postings, where its postings and positions start |
+-| `sN.postings` | number, count and length for each document that contains a word |
+-| `sN.positions` | the positions of the words, in the order of the postings |
+-| `sN.dead` | numbers of the dead documents |
++| `N.docs` | number, length and key of each document, and where its words start in `forward` |
++| `N.keys` | a search tree over the keys, followed by the place of each key's document in `docs` |
++| `N.words` | the dictionary: word, its postings and groups, and the ceiling of all of them |
++| `N.blocks` | first and last number, highest count and lowest length of each smaller group of postings |
++| `N.postings` | number, count, length and start of the positions for each document that contains a word |
++| `N.positions` | the positions of the words, in the order of the postings |
++| `N.forward` | the different words of each document, as places in `words` |
++| `N.gone` | a search tree over the dead documents |
++| `N.dead` | for each word of a dead document: how many, and where its patch is |
++| `N.patches` | per such word, the numbers of its dead documents and the group ceilings that changed |
+ 
+-Segment files are written once; only `dead` and `manifest` are ever replaced.
++The postings of a word are cut into groups of 16, and every 8 groups into a larger one, up to a
++single group. A search reads only the groups that can still hold a hit. The first seven files
++are written once; `gone`, `dead` and `patches` exist once a document of the segment has died
++and are replaced, like `manifest`, when more die. The layout of each file is described in
++`trawl/layout.py`.
+ 
+ ## Development
+ 
+--- /dev/null
++++ b/tests/test_change_cost.py
+@@ -0,0 +1,101 @@
++"""Deleting, replacing and merging: results, costs and the size of the files."""
++
++from __future__ import annotations
++
++from test_cost_model import Checked
++
++from trawl import AnyOf, Term
++
++
++def test_deleting_the_best_documents_lowers_the_ceilings() -> None:
++    checked = Checked()
++    texts = ["w x x x x x x x"] * 4800
++    spikes = range(20, len(texts), 16)
++    for number in spikes:
++        texts[number] = "w w w w w w"
++    checked.fill(["w w x"] * 10 + texts)
++    checked.fill(["z z z"] * 5000)
++    for number in spikes:
++        checked.delete(f"k{number + 10}")
++    checked.commit()
++    checked.search(Term("w"), k=10)
++
++
++def test_deleting_lowers_the_ceilings_of_all_levels() -> None:
++    checked = Checked()
++    texts = ["w x x x x x x x"] * 16384
++    spikes = range(64, len(texts), 128)
++    for number in spikes:
++        texts[number] = "w w w w w w w w"
++    texts[0] = "w w"
++    checked.fill(texts)
++    checked.fill(["z z z"] * 16000)
++    for number in spikes:
++        checked.delete(f"k{number}")
++    checked.commit()
++    checked.search(Term("w"), k=1)
++
++
++def test_dead_documents_do_not_count() -> None:
++    checked = Checked()
++    checked.fill(["w" + " x" * (30 if number % 2 else 2) for number in range(6000)])
++    checked.fill(["z z z"] * 3000)
++    for number in range(1, 3000, 2):
++        checked.delete(f"k{number}")
++    checked.commit()
++    checked.count(Term("w"))
++    checked.count(Term("x"))
++    checked.search(Term("w"), k=5)
++    checked.search(AnyOf(Term("w"), Term("x")), k=5)
++
++
++def test_dead_documents_of_other_words_are_not_read() -> None:
++    checked = Checked()
++    checked.fill(["z y"] * 5000 + ["rare y"] * 3)
++    for number in range(0, 5000, 2):
++        checked.delete(f"k{number}")
++    checked.commit()
++    checked.search(Term("rare"))
++    checked.count(Term("rare"))
++
++
++def test_replacing_one_document_is_cheap() -> None:
++    checked = Checked()
++    checked.fill(["w x"] * 20000)
++    checked.delete("k11111")
++    checked.commit()
++    checked.add("k5", "w x y")
++    checked.commit()
++    checked.delete("no such key")
++    checked.commit()
++    checked.add("new", "w")
++    checked.delete("new")
++    checked.commit()
++    checked.count(Term("w"))
++
++
++def test_merging_reads_once_and_removes_the_old_segments() -> None:
++    checked = Checked()
++    for part in range(5):
++        checked.fill([f"all p{part} u{part}x{number} v{number}" for number in range(400)])
++    for number in range(0, 2000, 3):
++        checked.delete(f"k{number}")
++    checked.commit()
++    checked.merge(1, 4)
++    checked.search(Term("all"), k=7)
++    checked.merge()
++    checked.merge()
++    checked.count(Term("all"))
++    checked.search(AnyOf(Term("p0"), Term("u4x7")), k=3)
++
++
++def test_whole_segments_can_die() -> None:
++    checked = Checked()
++    checked.fill([f"gone g{number}" for number in range(1500)])
++    checked.fill([f"kept g{number}" for number in range(1500)])
++    for number in range(1500):
++        checked.delete(f"k{number}")
++    checked.commit()
++    checked.search(AnyOf(Term("gone"), Term("kept")), k=3)
++    checked.merge(0, 1)
++    checked.search(Term("g7"))
+--- /dev/null
++++ b/tests/test_cost_model.py
+@@ -0,0 +1,376 @@
++"""A brute-force model of docs/CONTRACT.md that checks every result and cost of the public interface.
++
++Each limit is computed exactly as Part II states it, so any implementation that keeps the contract passes.
++"""
++
++from __future__ import annotations
++
++import math
++from bisect import bisect_left, bisect_right
++from collections import Counter
++from collections.abc import Callable, Iterable
++from itertools import pairwise
++from typing import NamedTuple
++
++from trawl import AllOf, AnyOf, BestOf, Boosted, Hit, Index, Phrase, Query, Store, Term, Unscored, Without, tokenize
++
++Leaf = Callable[[Term | Phrase], int | None]
++Span = tuple[int, int]
++
++
++class Doc:
++    def __init__(self, number: int, key: str, text: str) -> None:
++        self.number, self.key = number, key
++        self.words = tokenize(text)
++        self.counts = Counter(self.words)
++        self.length = len(self.words)
++        self.bulk = 4 + self.length
++        self.live = True
++
++
++class Segment:
++    def __init__(self, docs: list[Doc]) -> None:
++        self.docs = docs
++        self.postings: dict[str, list[Doc]] = {}
++        for doc in docs:
++            for word in doc.counts:
++                self.postings.setdefault(word, []).append(doc)
++
++    @property
++    def dead(self) -> int:
++        return sum(not doc.live for doc in self.docs)
++
++
++class Group(NamedTuple):
++    first: int
++    last: int
++    ceiling: int | None
++    postings: int
++    parts: int
++
++
++def lb(number: int) -> int:
++    return number.bit_length()
++
++
++def top_level(postings: int) -> int:
++    level = 0
++    while 16 * 8**level < postings:
++        level += 1
++    return level
++
++
++def combine(query: Query, leaf: Leaf, exact: bool) -> int | None:
++    """The score of a document (``exact``) or the bound of a number; None if it does not match."""
++    if isinstance(query, Term | Phrase):
++        return leaf(query)
++    if isinstance(query, Without):
++        if exact and combine(query.excluded, leaf, exact) is not None:
++            return None
++        return combine(query.query, leaf, exact)
++    if isinstance(query, Unscored | Boosted):
++        inner = combine(query.query, leaf, exact)
++        if inner is None:
++            return None
++        return query.factor * inner if isinstance(query, Boosted) else 0
++    assert isinstance(query, AllOf | AnyOf | BestOf)
++    found = [value for part in query.queries if (value := combine(part, leaf, exact)) is not None]
++    if isinstance(query, AllOf):
++        return sum(found) if len(found) == len(query.queries) else None
++    if isinstance(query, AnyOf):
++        return sum(found) if len(found) >= query.at_least else None
++    return max(found, default=None)
++
++
++def parts_of(query: Query) -> Iterable[Query]:
++    yield query
++    if isinstance(query, AllOf | AnyOf | BestOf):
++        for part in query.queries:
++            yield from parts_of(part)
++    elif isinstance(query, Without):
++        yield from parts_of(query.query)
++        yield from parts_of(query.excluded)
++    elif isinstance(query, Unscored | Boosted):
++        yield from parts_of(query.query)
++
++
++def words_of(query: Query) -> set[str]:
++    found: set[str] = set()
++    for part in parts_of(query):
++        if isinstance(part, Term):
++            found.add(part.word)
++        elif isinstance(part, Phrase):
++            found.update(part.words)
++    return found
++
++
++def leads(query: Query, sizes: dict[str, int]) -> tuple[int, set[str]]:
++    """The size and the lead words of a query (contract 4.5)."""
++    if isinstance(query, Term):
++        return sizes[query.word], {query.word}
++    if isinstance(query, Phrase):
++        word = min(query.words, key=sizes.__getitem__)
++        return sizes[word], {word}
++    if isinstance(query, AllOf):
++        return min((leads(part, sizes) for part in query.queries), key=lambda found: found[0])
++    if isinstance(query, AnyOf | BestOf):
++        ordered = sorted((leads(part, sizes) for part in query.queries), key=lambda found: found[0])
++        left_out = query.at_least - 1 if isinstance(query, AnyOf) else 0
++        kept = ordered[: len(ordered) - left_out]
++        return sum(size for size, _ in kept), set().union(*(words for _, words in kept))
++    assert isinstance(query, Without | Unscored | Boosted)
++    return leads(query.query, sizes)
++
++
++def overlaps(spans: list[Span], first: int, last: int) -> bool:
++    """Whether one of the disjoint, sorted spans has a number from ``first`` to ``last``."""
++    at = bisect_right(spans, (last, math.inf)) - 1
++    return at >= 0 and spans[at][1] >= first
++
++
++class Checked:
++    """An index together with the model of what it has to do."""
++
++    def __init__(self) -> None:
++        self.store = Store()
++        self.index = Index.create(self.store)
++        self.segments: list[Segment] = []
++        self.pending: dict[str, Doc | None] = {}
++        self.numbers = 0
++
++    # -- changes
++
++    def add(self, key: str, text: str) -> None:
++        assert self.index.add(key, text) == self.numbers
++        self.pending[key] = Doc(self.numbers, key, text)
++        self.numbers += 1
++
++    def delete(self, key: str) -> None:
++        self.index.delete(key)
++        self.pending[key] = None
++
++    def fill(self, texts: Iterable[str]) -> None:
++        """Add one document per text and commit them as one segment."""
++        for text in texts:
++            self.add(f"k{self.numbers}", text)
++        self.commit()
++
++    def commit(self) -> None:
++        new = sorted((doc for doc in self.pending.values() if doc), key=lambda doc: doc.number)
++        live = {doc.key: (segment, doc) for segment in self.segments for doc in segment.docs if doc.live}
++        dying = [live[key] for key in self.pending if key in live]
++        limit = 64 * len(self.segments) + 256 + sum(40 * doc.bulk for doc in new)
++        limit += len(self.pending) * sum(64 + 12 * lb(len(segment.docs)) for segment in self.segments)
++        for segment, doc in dying:
++            for word in doc.counts:
++                level = top_level(len(segment.postings[word]))
++                limit += 200 + 24 * lb(len(segment.postings)) + 100 * (1 + level)
++            doc.live = False
++        for segment in {id(segment): segment for segment, _ in dying}.values():
++            limit += 40 * sum(doc.bulk for doc in segment.docs if not doc.live)
++        changes = bool(self.pending)
++        self.store.meter.reset()
++        self.index.commit()
++        assert self.store.meter.total <= limit, f"commit cost {self.store.meter.total}, limit {limit}"
++        if new:
++            self.segments.append(Segment(new))
++        self.pending = {}
++        if changes:
++            self.check_state()
++
++    def merge(self, start: int = 0, stop: int | None = None) -> None:
++        chosen = range(len(self.segments))[start:stop]
++        old = self.segments[chosen.start : chosen.stop] if chosen else []
++        limit = 40 * sum(doc.bulk for segment in old for doc in segment.docs) + 64 * len(self.segments) + 256
++        self.store.meter.reset()
++        self.index.merge(start, stop)
++        assert self.store.meter.total <= limit, f"merge cost {self.store.meter.total}, limit {limit}"
++        if old:
++            live = [doc for segment in old for doc in segment.docs if doc.live]
++            self.segments[chosen.start : chosen.stop] = [Segment(live)] if live else []
++            self.check_state()
++
++    def check_state(self) -> None:
++        described = [(s.docs[0].number, s.docs[-1].number, len(s.docs), s.dead) for s in self.segments]
++        assert [tuple(info) for info in self.index.segments] == described
++        assert len(self.index) == sum(len(segment.docs) - segment.dead for segment in self.segments)
++        names = self.store.names()
++        cells = sum(self.store.size(name) for name in names)
++        bulk = sum(doc.bulk for segment in self.segments for doc in segment.docs)
++        room = 40 * bulk + 64 * len(self.segments) + 256
++        assert cells <= room, f"{cells} cells in the files, limit {room}"
++        assert len(names) <= 16 * len(self.segments) + 8, f"{len(names)} files"
++
++    # -- queries
++
++    def search(self, query: Query, k: int = 10, after: tuple[int, int] | None = None) -> list[Hit]:
++        ranked = self.matches(query)
++        if after is not None:
++            ranked = [hit for hit in ranked if (-hit.score, hit.number) > (-after[0], after[1])]
++        expected = ranked[:k]
++        threshold = (expected[-1].score, expected[-1].number) if len(expected) == k else None
++        limit = self.read_limit(query, threshold, expected)
++        self.measure(lambda index: index.search(query, k=k, after=after), expected, limit)
++        return expected
++
++    def count(self, query: Query) -> None:
++        inner = query
++        while isinstance(inner, Unscored | Boosted):
++            inner = inner.query
++        limit = self.read_limit(query, None, [], dictionary_only=isinstance(inner, Term))
++        self.measure(lambda index: index.count(query), len(self.matches(query)), limit)
++
++    def measure(self, call: Callable[[Index], object], expected: object, limit: int) -> None:
++        """Run a call on the index in use and on one that has just been opened."""
++        copy = self.store.copy()
++        fresh = Index.open(copy)
++        opening = 16 * len(self.segments) + 64
++        assert copy.meter.read <= opening, f"open read {copy.meter.read}, limit {opening}"
++        for index, store in ((fresh, copy), (self.index, self.store)):
++            store.meter.reset()
++            assert call(index) == expected
++            assert store.meter.written == 0
++            assert store.meter.read <= limit, f"read {store.meter.read}, limit {limit}"
++
++    # -- the model
++
++    def statistics(self) -> tuple[int, int, Counter[str]]:
++        live = [doc for segment in self.segments for doc in segment.docs if doc.live]
++        return len(live), sum(doc.length for doc in live), Counter(word for doc in live for word in doc.counts)
++
++    def scorer(self) -> Callable[[str, int, int], int]:
++        total, length, frequency = self.statistics()
++
++        def contribution(word: str, count: int, size: int) -> int:
++            df = frequency[word]
++            weight = math.floor(1000 * math.log(1 + (total - df + 0.5) / (df + 0.5)))
++            return weight * count * 22 * length // ((10 * count + 3) * length + 9 * size * total)
++
++        return contribution
++
++    def matches(self, query: Query) -> list[Hit]:
++        contribution = self.scorer()
++
++        def leaf_of(doc: Doc) -> Leaf:
++            def leaf(part: Term | Phrase) -> int | None:
++                if isinstance(part, Term):
++                    count = doc.counts[part.word]
++                    return contribution(part.word, count, doc.length) if count else None
++                if not all(word in doc.counts for word in part.words):
++                    return None
++                size = len(part.words)
++                count = sum(tuple(doc.words[at : at + size]) == part.words for at in range(doc.length))
++                return sum(contribution(word, count, doc.length) for word in part.words) if count else None
++
++            return leaf
++
++        hits = []
++        for segment in self.segments:
++            for doc in segment.docs:
++                if doc.live and (score := combine(query, leaf_of(doc), exact=True)) is not None:
++                    hits.append(Hit(score, doc.number, doc.key))
++        return sorted(hits, key=lambda hit: (-hit.score, hit.number))
++
++    def read_limit(self, query: Query, threshold: Span | None, hits: list[Hit], dictionary_only: bool = False) -> int:
++        """Contract 5.2 and 5.3; ``threshold`` is (score, number) of the k-th hit."""
++        contribution = self.scorer()
++        words = words_of(query)
++        total = 0
++        for segment in self.segments:
++            for word in words:
++                dead = sum(not doc.live for doc in segment.postings.get(word, []))
++                total += 200 + 24 * lb(len(segment.postings)) + 24 * dead
++            if not dictionary_only:
++                total += self.segment_limit(segment, query, words, threshold, contribution)
++        for hit in hits:
++            segment = next(s for s in self.segments if s.docs[0].number <= hit.number <= s.docs[-1].number)
++            total += 64 + 12 * lb(len(segment.docs))
++        return total
++
++    def segment_limit(
++        self,
++        segment: Segment,
++        query: Query,
++        words: set[str],
++        threshold: Span | None,
++        contribution: Callable[[str, int, int], int],
++    ) -> int:
++        levels: dict[str, list[list[Group]]] = {}
++        for word in words:
++            postings = segment.postings.get(word)
++            if not postings:
++                continue
++            levels[word] = []
++            for level in range(top_level(len(postings)) + 1):
++                size = 16 * 8**level
++                groups = []
++                for start in range(0, len(postings), size):
++                    members = postings[start : start + size]
++                    live = [doc for doc in members if doc.live]
++                    ceiling = None
++                    if live:
++                        count = max(doc.counts[word] for doc in live)
++                        ceiling = contribution(word, count, min(doc.length for doc in live))
++                    parts = math.ceil(len(members) / (size // 8)) if level else 0
++                    groups.append(Group(members[0].number, members[-1].number, ceiling, len(members), parts))
++                levels[word].append(groups)
++
++        def promising(level: int) -> list[Span]:
++            """The spans of the numbers that are promising at a level (contract 4.4)."""
++            here = {word: found[min(level, len(found) - 1)] for word, found in levels.items()}
++            starts = {word: [group.first for group in groups] for word, groups in here.items()}
++            cuts = sorted({cut for groups in here.values() for g in groups for cut in (g.first, g.last + 1)})
++            spans = []
++            for low, high in pairwise(cuts):
++
++                def leaf(part: Term | Phrase, low: int = low) -> int | None:
++                    total = 0
++                    for word in (part.word,) if isinstance(part, Term) else part.words:
++                        at = bisect_right(starts.get(word, []), low) - 1
++                        if at < 0 or here[word][at].last < low:
++                            return None
++                        ceiling = here[word][at].ceiling
++                        if ceiling is None:
++                            return None
++                        total += ceiling
++                    return total
++
++                bound = combine(query, leaf, exact=False)
++                if bound is None:
++                    continue
++                last = high - 1
++                if threshold is not None:
++                    score, number = threshold
++                    if bound < score:
++                        continue
++                    if bound == score:
++                        last = min(last, number)
++                if low <= last:
++                    spans.append((low, last))
++            return spans
++
++        total = 0
++        for level in range(1, max((len(found) for found in levels.values()), default=1)):
++            spans = promising(level)
++            for found in levels.values():
++                if level < len(found):
++                    total += sum(16 + 8 * g.parts for g in found[level] if overlaps(spans, g.first, g.last))
++        spans = promising(0)
++        sizes = {word: len(segment.postings.get(word, [])) for word in words}
++        leading = leads(query, sizes)[1]
++        candidates = [
++            doc
++            for doc in segment.docs
++            if overlaps(spans, doc.number, doc.number) and any(word in doc.counts for word in leading)
++        ]
++        numbers = [doc.number for doc in candidates]
++        for word, found in levels.items():
++            for group in found[0]:
++                covers = bisect_left(numbers, group.first) < bisect_right(numbers, group.last)
++                if covers or (word in leading and overlaps(spans, group.first, group.last)):
++                    total += 16 + 5 * group.postings
++        for phrase in {part for part in parts_of(query) if isinstance(part, Phrase)}:
++            for doc in candidates:
++                if all(word in doc.counts for word in phrase.words):
++                    total += sum(16 + 2 * doc.counts[word] for word in set(phrase.words))
++        return total
+--- /dev/null
++++ b/tests/test_search_cost.py
+@@ -0,0 +1,134 @@
++"""Results and reading limits of search and count."""
++
++from __future__ import annotations
++
++from test_cost_model import Checked
++
++from trawl import AllOf, AnyOf, BestOf, Boosted, Phrase, Term, Unscored
++
++# 16 postings of "w" whose ceiling is higher than the score of any of them: the highest count
++# and the lowest length belong to different documents.
++LOOSE_GROUP = ["w w w" + " x" * 30] + ["w x x x"] * 15
++BEST = "w w w w w"
++
++
++def built(*segments: list[str]) -> Checked:
++    """One segment per list, and one more without the words searched for, so that their weight is not 0."""
++    checked = Checked()
++    for texts in segments:
++        checked.fill(texts)
++    checked.fill(["z z z"] * sum(map(len, segments)))
++    return checked
++
++
++def test_best_documents_at_the_end_of_a_long_list() -> None:
++    checked = built(LOOSE_GROUP * 1100 + [BEST] * 10)
++    checked.search(Term("w"), k=10)
++    checked.search(Term("w"), k=1)
++    checked.search(Boosted(Term("w"), 7), k=3)
++
++
++def test_equal_scores_end_the_search() -> None:
++    checked = built(["w x x"] * 8000)
++    first = checked.search(Term("w"), k=10)
++    checked.search(Term("w"), k=10, after=first[-1])
++    checked.search(AnyOf(Term("w"), Term("x")), k=5)
++
++
++def test_equal_scores_go_to_the_lower_numbers() -> None:
++    mixed = ["w x x"] * 16 + ["w x x"] * 4 + ["w w w"] + ["w x x"] * 11
++    checked = built(mixed + ["w x x"] * 6000)
++    assert [hit.number for hit in checked.search(Term("w"), k=3)] == [20, 0, 1]
++    checked.search(Term("w"), k=18)
++
++
++def test_unscored_matches_stop_after_k() -> None:
++    checked = built(["w " * (1 + number // 1500) + "x" for number in range(9000)])
++    checked.search(Unscored(Term("w")), k=10)
++    checked.search(Boosted(Unscored(Term("w")), 5), k=20)
++    checked.count(Unscored(Term("w")))
++
++
++def test_pages_follow_each_other() -> None:
++    checked = built([("w " * (1 + number % 4) + "x " * (number % 7)).strip() for number in range(5000)])
++    after: tuple[int, int] | None = None
++    for _ in range(4):
++        page = checked.search(Term("w"), k=6, after=after)
++        after = page[-1].score, page[-1].number
++    assert after is not None
++    checked.search(Term("w"), k=5, after=(after[0] - 1, 2500))
++
++
++def test_threshold_is_shared_between_segments() -> None:
++    checked = built([BEST] * 10 + LOOSE_GROUP * 100, LOOSE_GROUP * 120, LOOSE_GROUP * 120, LOOSE_GROUP * 120)
++    checked.search(Term("w"), k=10)
++
++
++def test_bounds_follow_the_statistics_of_the_whole_index() -> None:
++    rare_here = ["w x x x" if number % 100 == 0 else "y x x x" for number in range(2000)]
++    common_here = ["w w w w w" if number % 300 == 7 else "w x x x" for number in range(2000)]
++    checked = built(rare_here, common_here)
++    hits = checked.search(Term("w"), k=5)
++    assert all(hit.number >= 2000 for hit in hits)
++    checked.fill(["w"] * 30 + ["z z z z z z z z"] * 3000)
++    checked.search(Term("w"), k=40)
++
++
++def test_rare_word_leads_a_conjunction() -> None:
++    texts = ["c x"] * 16000
++    for number in (0, 7000, 15999):
++        texts[number] = "c r"
++    checked = built(texts)
++    both = AllOf(Term("c"), Term("r"))
++    checked.search(both)
++    checked.count(both)
++    checked.count(AllOf(AnyOf(Term("c"), Term("x")), Unscored(Term("r"))))
++
++
++def test_at_least_needs_only_the_leading_words() -> None:
++    texts = ["c d"] * 12000
++    for number in (5, 4000, 11990):
++        texts[number] = "c r"
++    checked = built(texts)
++    checked.count(AnyOf(Term("c"), Term("r"), at_least=2))
++    checked.search(AnyOf(Term("c"), Term("d"), Term("r"), at_least=3))
++    checked.search(AnyOf(Term("c"), Term("r"), at_least=2), k=2)
++
++
++def test_best_of_is_bounded_by_the_highest_part() -> None:
++    both = ["a b x x"] * 6000
++    checked = built(["a a a a a"] * 10 + both + ["z z z z"] * 6000)
++    checked.search(BestOf(Term("a"), Term("b")), k=10)
++
++
++def test_phrase_positions_only_where_all_words_are() -> None:
++    # "a" is the rarer word; most documents that have it do not have "b".
++    lone = ["a a a a a a a a", "b", "b"] * 1500
++    checked = built([*lone, "a b a", "b a", "a a a b"])
++    checked.search(Phrase("a", "b"))
++    checked.count(Phrase("a", "b"))
++    checked.search(Phrase("a", "a", "a"), k=3)
++
++
++def test_repeated_words_are_read_once() -> None:
++    checked = built(["w v u" + " x" * (number % 5) for number in range(3000)])
++    checked.count(AnyOf(*[Term("w") for _ in range(40)]))
++    checked.search(AllOf(*[Term("w") for _ in range(20)], Phrase("w", "v")), k=5)
++    checked.search(AnyOf(*[Phrase("v", "u") for _ in range(20)]), k=5)
++
++
++def test_rare_word_in_a_large_vocabulary() -> None:
++    checked = built([f"u{number} v{number} common" for number in range(6000)])
++    checked.search(Term("u4321"))
++    checked.count(Term("v17"))
++    checked.count(Term("missing"))
++    checked.search(AllOf(Term("u9"), Term("common")))
++
++
++def test_deeply_nested_query() -> None:
++    checked = built(["p q" if number % 2000 == 0 else "p s" for number in range(8000)])
++    query = AllOf(Term("p"), Term("q"))
++    for level in range(48):
++        query = AllOf(query) if level % 2 else AnyOf(query, Term("missing"))
++    checked.search(query)
++    checked.count(query)

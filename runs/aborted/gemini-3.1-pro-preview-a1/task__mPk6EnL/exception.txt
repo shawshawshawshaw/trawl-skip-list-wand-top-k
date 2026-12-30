@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "<path>/single_step.py", line 77, in _run_agent
+    await self._run_agent_phase(
+  File "<path>/trial.py", line 808, in _run_agent_phase
+    await wait_for_real_time(
+  File "<path>/deadline.py", line 56, in wait_for_real_time
+    result = await aw
+             ^^^^^^^^
+  File "<workdir>/harness/trial_agent.py", line 137, in run
+    raise RuntimeError(f"{self.cli} exited with {proc.returncode}, see stderr.txt")
+RuntimeError: gemini exited with 1, see stderr.txt

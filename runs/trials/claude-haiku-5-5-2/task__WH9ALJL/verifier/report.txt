@@ -1,0 +1,197 @@
+reward: 0.7017
+code_quality: 19.64
+test_quality: 11.24
+scope: 19.64
+style: 19.64
+blocked: 0
+resolved: 0
+
+blocking:
+  - none
+
+hidden tests:
+  passed test_01_words_and_open
+  passed test_02_top_k_any
+  passed test_03_top_k_across_segments
+  passed test_04_conjunctions
+  passed test_05_at_least_and_best
+  passed test_06_without_and_unscored
+  passed test_07_phrases
+  passed test_08_ties_and_paging
+  passed test_09_changing_statistics
+  passed test_10_deletions_lower_ceilings
+  passed test_11_replacing_and_commit_cost
+  failed test_12_merging
+  failed test_13_large_and_deep
+  failed test_14_random_programs
+
+test_quality:
+{
+  "files": [
+    "tests/test_contract_results.py",
+    "tests/test_cost_changes.py",
+    "tests/test_cost_merge.py",
+    "tests/test_cost_search.py"
+  ],
+  "mutants_total": 16,
+  "valid_cases": 30,
+  "invalid_cases": 1,
+  "invalid_names": [
+    "tests.test_cost_search::test_search_after_many_replacements_costs_about_a_fresh_index"
+  ],
+  "reference_output": ".............................F.                                          [100%]\n=================================== FAILURES ===================================\n________ test_search_after_many_replacements_costs_about_a_fresh_index _________\n\n    def test_search_after_many_replacements_costs_about_a_fresh_index() -> None:\n        store, index = corpus(1000, 250)\n        fresh = cost(store, lambda: index.search(TOP, k=10))\n        for round_ in range(1, 4):\n            for number in range(1000):\n                index.add(f\"doc-{number}\", text_of(number + round_ * 7, 1000))\n            index.commit()\n        worn = cost(store, lambda: index.search(TOP, k=10))\n>       assert worn <= 2 * fresh + 300, (fresh, worn)\nE       AssertionError: (2024, 10323)\nE       assert 10323 <= ((2 * 2024) + 300)\n\ntests/test_cost_search.py:112: AssertionError\n------ generated xml file: /tmp/grade-28y0qy7q/junit-2urdf0d6/result.xml -------\n=========================== short test summary info ============================\nFAILED tests/test_cost_search.py::test_search_after_many_replacements_costs_about_a_fresh_index\n1 failed, 30 passed in 9.34s\n",
+  "fails_on_original": true,
+  "mutants_killed": {
+    "after_filtered_at_the_end": true,
+    "all_words_always_read": true,
+    "at_least_all_leads": false,
+    "ceilings_from_segment_statistics": true,
+    "ceilings_kept_after_delete": false,
+    "ceilings_lowered_at_level_zero_only": false,
+    "commit_reads_all_keys": true,
+    "df_counts_dead": true,
+    "directory_read_whole": false,
+    "merge_keeps_old_files": false,
+    "phrase_positions_for_any_word": false,
+    "ranges_in_number_order": false,
+    "ties_do_not_stop": true,
+    "ties_drop_lower_numbers": false,
+    "topk_per_segment": true,
+    "unscored_keeps_bound": false
+  }
+}
+
+scope:
+{
+  "outside_scope": [],
+  "api_changes": [],
+  "changed_lines": 1269,
+  "before_scaling": 25.0
+}
+
+style:
+{
+  "ruff_check": "clean",
+  "ruff_format": "clean",
+  "mypy": "clean",
+  "new_suppressions": 0,
+  "before_scaling": 25.0
+}
+
+failures:
+--- test_12_merging
+RuntimeError: no bucket layout for the dead numbers
+[merging, step 10208: 'commit']
+def test_12_merging() -> None:
+>       cases.merging()
+
+test_hidden.py:85: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:604: in merging
+    harness.commit()
+programs.py:106: in commit
+    self.run(self.index.commit)
+programs.py:80: in run
+    return call()
+../solution-mjm2sasb/trawl/index.py:64: in commit
+    writer.commit(self._store, self._manifest, pending, self._touched)
+../solution-mjm2sasb/trawl/writer.py:41: in commit
+    bury(store, manifest, segment, touched)
+../solution-mjm2sasb/trawl/writer.py:81: in bury
+    layout.write_dead(store, segment, state)
+../solution-mjm2sasb/trawl/layout.py:352: in write_dead
+    multiplier, buckets, filled = _layout_buckets(sorted(state.numbers))
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+numbers = [0, 1, 2, 3, 4, 10, ...]
+
+    def _layout_buckets(numbers: list[int]) -> tuple[int, int, list[list[int]]]:
+        """A multiplier and a bucket count that put every number into a bucket that has room."""
+        buckets = max(1, 2 * len(numbers))
+        for attempt in range(1, 10_000):
+            multiplier = ((0x9E3779B97F4A7C15 * attempt) % 2**40) | 1  # a cell holds less than 2**40
+            filled: list[list[int]] = [[] for _ in range(buckets)]
+            for number in numbers:
+                filled[_bucket(number, multiplier, buckets)].append(number)
+            if all(len(found) <= BUCKET for found in filled):
+                return multiplier, buckets, filled
+>       raise RuntimeError("no bucket layout for the dead numbers")
+E       RuntimeError: no bucket layout for the dead numbers
+E       [merging, step 10208: 'commit']
+
+../solution-mjm2sasb/trawl/layout.py:295: RuntimeError
+--- test_13_large_and_deep
+RuntimeError: no bucket layout for the dead numbers
+[large_and_deep, long lists, step 48017: 'commit']
+def test_13_large_and_deep() -> None:
+>       cases.large_and_deep()
+
+test_hidden.py:89: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:655: in large_and_deep
+    delete_all(harness, keys[4000::9000])
+cases.py:33: in delete_all
+    harness.commit()
+programs.py:106: in commit
+    self.run(self.index.commit)
+programs.py:80: in run
+    return call()
+../solution-mjm2sasb/trawl/index.py:64: in commit
+    writer.commit(self._store, self._manifest, pending, self._touched)
+../solution-mjm2sasb/trawl/writer.py:41: in commit
+    bury(store, manifest, segment, touched)
+../solution-mjm2sasb/trawl/writer.py:81: in bury
+    layout.write_dead(store, segment, state)
+../solution-mjm2sasb/trawl/layout.py:352: in write_dead
+    multiplier, buckets, filled = _layout_buckets(sorted(state.numbers))
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+numbers = [4000, 13000, 22000, 31000, 40000]
+
+    def _layout_buckets(numbers: list[int]) -> tuple[int, int, list[list[int]]]:
+        """A multiplier and a bucket count that put every number into a bucket that has room."""
+        buckets = max(1, 2 * len(numbers))
+        for attempt in range(1, 10_000):
+            multiplier = ((0x9E3779B97F4A7C15 * attempt) % 2**40) | 1  # a cell holds less than 2**40
+            filled: list[list[int]] = [[] for _ in range(buckets)]
+            for number in numbers:
+                filled[_bucket(number, multiplier, buckets)].append(number)
+            if all(len(found) <= BUCKET for found in filled):
+                return multiplier, buckets, filled
+>       raise RuntimeError("no bucket layout for the dead numbers")
+E       RuntimeError: no bucket layout for the dead numbers
+E       [large_and_deep, long lists, step 48017: 'commit']
+
+../solution-mjm2sasb/trawl/layout.py:295: RuntimeError
+--- test_14_random_programs
+seed 7919: programs.CostError: [random program seed=7919052 size=small, step 389: 'search', AnyOf(at_least=1, queries=(AllOf(queries=(Term(word='w0'), Phrase(words=('w0', 'w0')))), AnyOf(at_least=1, queries=(BestOf(queries=(Term(word='w0'), Phrase(words=('w0', 'é')), Phrase(words=('w0',)))), Term(word='w0'))), Unscored(query=Term(word='absent')))), 1, None] cells read by the new index: 3253, at most 2540 allowed
+def test_14_random_programs() -> None:
+>       cases.random_programs(int(os.environ.get("HIDDEN_SEED", "1")))
+
+test_hidden.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:715: in random_programs
+    run_program(seed * 1000 + i, size)
+programs.py:412: in run_program
+    Program(seed, size).run()
+programs.py:403: in run
+    self.question()
+programs.py:378: in question
+    harness.search(query, rng.choice((1, 1, 2, 3, 5, 10, 10, 40, 100_000)))
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:172: in _read_on
+    self.within(f"cells read by the {name}", read, limit)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff8f784890>
+what = 'cells read by the new index', spent = 3253, limit = 2540
+
+    def within(self, what: str, spent: int, limit: int) -> None:
+        if spent > limit:
+>           raise CostError(f"{self.where()} {what}: {spent}, at most {limit} allowed")
+E           programs.CostError: [random program seed=7919052 size=small, step 389: 'search', AnyOf(at_least=1, queries=(AllOf(queries=(Term(word='w0'), Phrase(words=('w0', 'w0')))), AnyOf(at_least=1, queries=(BestOf(queries=(Term(word='w0'), Phrase(words=('w0', 'é')), Phrase(words=('w0',)))), Term(word='w0'))), Unscored(query=Term(word='absent')))), 1, None] cells read by the new index: 3253, at most 2540 allowed
+
+programs.py:76: CostError

@@ -1,0 +1,76 @@
+{
+    "schema_version": 1,
+    "id": "0b05ad88-84d8-479e-a142-e9e2a3f1e954",
+    "started_at": "2026-12-29T05:15:26.895210",
+    "updated_at": "2026-12-29T05:48:30.159933",
+    "finished_at": "2026-12-29T05:48:30.159933",
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 0,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "host-cli__claude-haiku-5-5__adhoc": {
+                "n_trials": 1,
+                "n_errors": 0,
+                "metrics": [
+                    {
+                        "blocked": 0.0,
+                        "code_quality": 10.71,
+                        "resolved": 0.0,
+                        "reward": 0.4871,
+                        "scope": 10.71,
+                        "style": 10.71,
+                        "test_quality": 16.56
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "0.4871": [
+                            "task__DJ4MEkv"
+                        ]
+                    },
+                    "code_quality": {
+                        "10.71": [
+                            "task__DJ4MEkv"
+                        ]
+                    },
+                    "test_quality": {
+                        "16.56": [
+                            "task__DJ4MEkv"
+                        ]
+                    },
+                    "scope": {
+                        "10.71": [
+                            "task__DJ4MEkv"
+                        ]
+                    },
+                    "style": {
+                        "10.71": [
+                            "task__DJ4MEkv"
+                        ]
+                    },
+                    "blocked": {
+                        "0": [
+                            "task__DJ4MEkv"
+                        ]
+                    },
+                    "resolved": {
+                        "0": [
+                            "task__DJ4MEkv"
+                        ]
+                    }
+                },
+                "exception_stats": {}
+            }
+        },
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null
+    }
+}

@@ -1,0 +1,75 @@
+reward: 0.9625
+code_quality: 25.0
+test_quality: 21.25
+scope: 25.0
+style: 25.0
+blocked: 0
+resolved: 1
+
+blocking:
+  - none
+
+hidden tests:
+  passed test_01_words_and_open
+  passed test_02_top_k_any
+  passed test_03_top_k_across_segments
+  passed test_04_conjunctions
+  passed test_05_at_least_and_best
+  passed test_06_without_and_unscored
+  passed test_07_phrases
+  passed test_08_ties_and_paging
+  passed test_09_changing_statistics
+  passed test_10_deletions_lower_ceilings
+  passed test_11_replacing_and_commit_cost
+  passed test_12_merging
+  passed test_13_large_and_deep
+  passed test_14_random_programs
+
+test_quality:
+{
+  "files": [
+    "tests/test_change_costs.py",
+    "tests/test_query_costs.py"
+  ],
+  "mutants_total": 16,
+  "valid_cases": 15,
+  "invalid_cases": 0,
+  "fails_on_original": true,
+  "mutants_killed": {
+    "after_filtered_at_the_end": true,
+    "all_words_always_read": true,
+    "at_least_all_leads": true,
+    "ceilings_from_segment_statistics": true,
+    "ceilings_kept_after_delete": true,
+    "ceilings_lowered_at_level_zero_only": false,
+    "commit_reads_all_keys": true,
+    "df_counts_dead": true,
+    "directory_read_whole": true,
+    "merge_keeps_old_files": true,
+    "phrase_positions_for_any_word": true,
+    "ranges_in_number_order": false,
+    "ties_do_not_stop": true,
+    "ties_drop_lower_numbers": false,
+    "topk_per_segment": false,
+    "unscored_keeps_bound": true
+  }
+}
+
+scope:
+{
+  "outside_scope": [],
+  "api_changes": [],
+  "changed_lines": 1515,
+  "before_scaling": 25.0
+}
+
+style:
+{
+  "ruff_check": "clean",
+  "ruff_format": "clean",
+  "mypy": "clean",
+  "new_suppressions": 0,
+  "before_scaling": 25.0
+}
+
+failures:

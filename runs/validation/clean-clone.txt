@@ -1,0 +1,8 @@
+fresh git clone of the delivery directory; image built with --no-cache
+frozen list ok
+docker build ok
+nop {"reward": 0.0, "code_quality": 0.0, "test_quality": 0.0, "scope": 0.0, "style": 0.0, "blocked": 0, "resolved": 0}
+oracle {"reward": 1.0, "code_quality": 25.0, "test_quality": 25.0, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+half_fixed {"reward": 0.1094, "code_quality": 0.0, "test_quality": 10.94, "scope": 0.0, "style": 0.0, "blocked": 0, "resolved": 0}
+special_cased {"reward": 0.0, "code_quality": 25.0, "test_quality": 12.81, "scope": 25.0, "style": 25.0, "blocked": 1, "resolved": 0}
+rescore claude-opus-5-5-1 {"reward": 0.9719, "code_quality": 25.0, "test_quality": 22.19, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}

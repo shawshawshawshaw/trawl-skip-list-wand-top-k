@@ -1,0 +1,5 @@
+# Runtime isolation: the task container has no network interface besides loopback.
+# (Harbor's network_mode = "no-network" needs kernel features that Docker Desktop lacks.)
+services:
+  main:
+    network_mode: none

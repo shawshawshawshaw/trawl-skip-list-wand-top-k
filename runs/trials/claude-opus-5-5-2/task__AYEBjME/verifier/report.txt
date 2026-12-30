@@ -1,0 +1,242 @@
+reward: 0.6598
+code_quality: 14.29
+test_quality: 23.12
+scope: 14.29
+style: 14.29
+blocked: 0
+resolved: 0
+
+blocking:
+  - none
+
+hidden tests:
+  passed test_01_words_and_open
+  passed test_02_top_k_any
+  passed test_03_top_k_across_segments
+  failed test_04_conjunctions
+  failed test_05_at_least_and_best
+  passed test_06_without_and_unscored
+  failed test_07_phrases
+  passed test_08_ties_and_paging
+  passed test_09_changing_statistics
+  failed test_10_deletions_lower_ceilings
+  passed test_11_replacing_and_commit_cost
+  passed test_12_merging
+  failed test_13_large_and_deep
+  failed test_14_random_programs
+
+test_quality:
+{
+  "files": [
+    "tests/test_cost_model.py"
+  ],
+  "mutants_total": 16,
+  "valid_cases": 20,
+  "invalid_cases": 0,
+  "fails_on_original": true,
+  "mutants_killed": {
+    "after_filtered_at_the_end": true,
+    "all_words_always_read": true,
+    "at_least_all_leads": true,
+    "ceilings_from_segment_statistics": true,
+    "ceilings_kept_after_delete": true,
+    "ceilings_lowered_at_level_zero_only": true,
+    "commit_reads_all_keys": true,
+    "df_counts_dead": true,
+    "directory_read_whole": true,
+    "merge_keeps_old_files": true,
+    "phrase_positions_for_any_word": false,
+    "ranges_in_number_order": true,
+    "ties_do_not_stop": true,
+    "ties_drop_lower_numbers": true,
+    "topk_per_segment": true,
+    "unscored_keeps_bound": false
+  }
+}
+
+scope:
+{
+  "outside_scope": [],
+  "api_changes": [],
+  "changed_lines": 1266,
+  "before_scaling": 25.0
+}
+
+style:
+{
+  "ruff_check": "clean",
+  "ruff_format": "clean",
+  "mypy": "clean",
+  "new_suppressions": 0,
+  "before_scaling": 25.0
+}
+
+failures:
+--- test_04_conjunctions
+programs.BehaviourError: [conjunctions, step 26034: 'count', AllOf(queries=(Term(word='common'), Term(word='rare'), Term(word='common')))] result of the new index: expected 6, got 0
+def test_04_conjunctions() -> None:
+>       cases.conjunctions()
+
+test_hidden.py:53: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:197: in conjunctions
+    harness.count(query)
+programs.py:192: in count
+    self.read(lambda index: index.count(query), expected, self.model.count_limit(query))
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:171: in _read_on
+    self.same(f"result of the {name}", expected, result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff952f0a70>
+what = 'result of the new index', expected = 6, actual = 0
+
+    def same(self, what: str, expected: object, actual: object) -> None:
+        if expected != actual:
+>           raise BehaviourError(f"{self.where()} {what}: expected {short(expected)}, got {short(actual)}")
+E           programs.BehaviourError: [conjunctions, step 26034: 'count', AllOf(queries=(Term(word='common'), Term(word='rare'), Term(word='common')))] result of the new index: expected 6, got 0
+
+programs.py:72: BehaviourError
+--- test_05_at_least_and_best
+programs.BehaviourError: [at_least_and_best, leads, step 16011: 'count', AnyOf(at_least=3, queries=(Term(word='c1'), Term(word='c1'), Term(word='r1')))] result of the new index: expected 8, got 0
+def test_05_at_least_and_best() -> None:
+>       cases.at_least_and_best()
+
+test_hidden.py:57: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:231: in at_least_and_best
+    harness.count(query)
+programs.py:192: in count
+    self.read(lambda index: index.count(query), expected, self.model.count_limit(query))
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:171: in _read_on
+    self.same(f"result of the {name}", expected, result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffbc280e60>
+what = 'result of the new index', expected = 8, actual = 0
+
+    def same(self, what: str, expected: object, actual: object) -> None:
+        if expected != actual:
+>           raise BehaviourError(f"{self.where()} {what}: expected {short(expected)}, got {short(actual)}")
+E           programs.BehaviourError: [at_least_and_best, leads, step 16011: 'count', AnyOf(at_least=3, queries=(Term(word='c1'), Term(word='c1'), Term(word='r1')))] result of the new index: expected 8, got 0
+
+programs.py:72: BehaviourError
+--- test_07_phrases
+programs.BehaviourError: [phrases, small, step 409: 'search', AnyOf(at_least=2, queries=(Phrase(words=('a', 'b')), Phrase(words=('a', 'b')), Term(word='a'))), 7, None] result of the new index: expected [(1921, 9, 'd9'), (1898, 266, 'd266'), (1866, 159, 'd159'), (1814, 92, 'd92'), (1796, 82, 'd82'), (1787, 12, 'd12'), (1787, 29, 'd29')], got [(1866, 159, 'd159'), (1814, 92, 'd92'), (1787, 29, 'd29'), (1711, 34, 'd34'), (1711, 86, 'd86'), (1661, 148, 'd148'), (1652, 47, 'd47')]
+def test_07_phrases() -> None:
+>       cases.phrases()
+
+test_hidden.py:65: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:324: in phrases
+    small.search(query, 7)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:171: in _read_on
+    self.same(f"result of the {name}", expected, result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffbc850b30>
+what = 'result of the new index'
+expected = [(1921, 9, 'd9'), (1898, 266, 'd266'), (1866, 159, 'd159'), (1814, 92, 'd92'), (1796, 82, 'd82'), (1787, 12, 'd12'), ...]
+actual = [(1866, 159, 'd159'), (1814, 92, 'd92'), (1787, 29, 'd29'), (1711, 34, 'd34'), (1711, 86, 'd86'), (1661, 148, 'd148'), ...]
+
+    def same(self, what: str, expected: object, actual: object) -> None:
+        if expected != actual:
+>           raise BehaviourError(f"{self.where()} {what}: expected {short(expected)}, got {short(actual)}")
+E           programs.BehaviourError: [phrases, small, step 409: 'search', AnyOf(at_least=2, queries=(Phrase(words=('a', 'b')), Phrase(words=('a', 'b')), Term(word='a'))), 7, None] result of the new index: expected [(1921, 9, 'd9'), (1898, 266, 'd266'), (1866, 159, 'd159'), (1814, 92, 'd92'), (1796, 82, 'd82'), (1787, 12, 'd12'), (1787, 29, 'd29')], got [(1866, 159, 'd159'), (1814, 92, 'd92'), (1787, 29, 'd29'), (1711, 34, 'd34'), (1711, 86, 'd86'), (1661, 148, 'd148'), (1652, 47, 'd47')]
+
+programs.py:72: BehaviourError
+--- test_10_deletions_lower_ceilings
+programs.BehaviourError: [deletions_lower_ceilings, stars, step 16526: 'search', AllOf(queries=(Term(word='x'), Term(word='x'))), 3, None] result of the new index: expected [(1992, 16000, 'd16000'), (1992, 16001, 'd16001'), (1992, 16002, 'd16002')], got []
+def test_10_deletions_lower_ceilings() -> None:
+>       cases.deletions_lower_ceilings()
+
+test_hidden.py:77: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:473: in deletions_lower_ceilings
+    harness.search(AllOf(x, x), 3)
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:171: in _read_on
+    self.same(f"result of the {name}", expected, result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff896be420>
+what = 'result of the new index'
+expected = [(1992, 16000, 'd16000'), (1992, 16001, 'd16001'), (1992, 16002, 'd16002')]
+actual = []
+
+    def same(self, what: str, expected: object, actual: object) -> None:
+        if expected != actual:
+>           raise BehaviourError(f"{self.where()} {what}: expected {short(expected)}, got {short(actual)}")
+E           programs.BehaviourError: [deletions_lower_ceilings, stars, step 16526: 'search', AllOf(queries=(Term(word='x'), Term(word='x'))), 3, None] result of the new index: expected [(1992, 16000, 'd16000'), (1992, 16001, 'd16001'), (1992, 16002, 'd16002')], got []
+
+programs.py:72: BehaviourError
+--- test_13_large_and_deep
+programs.BehaviourError: [large_and_deep, deep queries, step 6022: 'count', AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))), AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))))), AllOf(queries=(AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))), AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))))))), AllOf(queries=(... (19949 characters)] result of the new index: expected 3552, got 1698
+def test_13_large_and_deep() -> None:
+>       cases.large_and_deep()
+
+test_hidden.py:89: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:693: in large_and_deep
+    deep.count(shared)
+programs.py:192: in count
+    self.read(lambda index: index.count(query), expected, self.model.count_limit(query))
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:171: in _read_on
+    self.same(f"result of the {name}", expected, result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffffbcfd7e30>
+what = 'result of the new index', expected = 3552, actual = 1698
+
+    def same(self, what: str, expected: object, actual: object) -> None:
+        if expected != actual:
+>           raise BehaviourError(f"{self.where()} {what}: expected {short(expected)}, got {short(actual)}")
+E           programs.BehaviourError: [large_and_deep, deep queries, step 6022: 'count', AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AllOf(queries=(AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))), AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))))), AllOf(queries=(AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))), AnyOf(at_least=1, queries=(Term(word='r'), Term(word='u'))))))), AllOf(queries=(... (19949 characters)] result of the new index: expected 3552, got 1698
+
+programs.py:72: BehaviourError
+--- test_14_random_programs
+programs.BehaviourError: [random program seed=1000 size=small, step 115: 'search', AllOf(queries=(Term(word='42'), AnyOf(at_least=4, queries=(BestOf(queries=(Term(word='é'), Term(word='w8'), Term(word='é'))), AnyOf(at_least=1, queries=(Term(word='42'),)), Term(word='straße'), BestOf(queries=(Term(word='é'), Term(word='w8'), Term(word='é'))))), AllOf(queries=(Term(word='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'), AnyOf(at_least=1, queries=(Term(word='日本語')... (1114 characters), 40, None] result of the new index: expected [(7945, 25, 'key-25'), (7584, 30, 'key-37')], got [(7945, 25, 'key-25')]
+def test_14_random_programs() -> None:
+>       cases.random_programs(int(os.environ.get("HIDDEN_SEED", "1")))
+
+test_hidden.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+cases.py:715: in random_programs
+    run_program(seed * 1000 + i, size)
+programs.py:412: in run_program
+    Program(seed, size).run()
+programs.py:403: in run
+    self.question()
+programs.py:378: in question
+    harness.search(query, rng.choice((1, 1, 2, 3, 5, 10, 10, 40, 100_000)))
+programs.py:186: in search
+    self.read(call, expected, limit)
+programs.py:162: in read
+    self._read_on("new index", copy, self.open(copy), call, expected, limit)
+programs.py:171: in _read_on
+    self.same(f"result of the {name}", expected, result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <programs.Harness object at 0xffff9ea4e330>
+what = 'result of the new index'
+expected = [(7945, 25, 'key-25'), (7584, 30, 'key-37')]
+actual = [(7945, 25, 'key-25')]
+
+    def same(self, what: str, expected: object, actual: object) -> None:
+        if expected != actual:
+>           raise BehaviourError(f"{self.where()} {what}: expected {short(expected)}, got {short(actual)}")
+E           programs.BehaviourError: [random program seed=1000 size=small, step 115: 'search', AllOf(queries=(Term(word='42'), AnyOf(at_least=4, queries=(BestOf(queries=(Term(word='é'), Term(word='w8'), Term(word='é'))), AnyOf(at_least=1, queries=(Term(word='42'),)), Term(word='straße'), BestOf(queries=(Term(word='é'), Term(word='w8'), Term(word='é'))))), AllOf(queries=(Term(word='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'), AnyOf(at_least=1, queries=(Term(word='日本語')... (1114 characters), 40, None] result of the new index: expected [(7945, 25, 'key-25'), (7584, 30, 'key-37')], got [(7945, 25, 'key-25')]
+
+programs.py:72: BehaviourEr

@@ -1,0 +1,76 @@
+{
+    "schema_version": 1,
+    "id": "f366faf5-85be-40e9-8d8e-991490c7e1c1",
+    "started_at": "2026-12-29T02:12:30.138696",
+    "updated_at": "2026-12-29T02:37:35.112261",
+    "finished_at": "2026-12-29T02:37:35.112261",
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 0,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "host-cli__gpt-5.6-sol__adhoc": {
+                "n_trials": 1,
+                "n_errors": 0,
+                "metrics": [
+                    {
+                        "blocked": 0.0,
+                        "code_quality": 25.0,
+                        "resolved": 1.0,
+                        "reward": 0.9531,
+                        "scope": 25.0,
+                        "style": 25.0,
+                        "test_quality": 20.31
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "0.9531": [
+                            "task__kmTosEa"
+                        ]
+                    },
+                    "code_quality": {
+                        "25.0": [
+                            "task__kmTosEa"
+                        ]
+                    },
+                    "test_quality": {
+                        "20.31": [
+                            "task__kmTosEa"
+                        ]
+                    },
+                    "scope": {
+                        "25.0": [
+                            "task__kmTosEa"
+                        ]
+                    },
+                    "style": {
+                        "25.0": [
+                            "task__kmTosEa"
+                        ]
+                    },
+                    "blocked": {
+                        "0": [
+                            "task__kmTosEa"
+                        ]
+                    },
+                    "resolved": {
+                        "1": [
+                            "task__kmTosEa"
+                        ]
+                    }
+                },
+                "exception_stats": {}
+            }
+        },
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null
+    }
+}
